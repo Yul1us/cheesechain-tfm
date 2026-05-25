@@ -1,0 +1,434 @@
+@page "/lotes/{LoteId:int}"
+@layout DashboardLayout
+@inject WalletAuthService Auth
+@inject DashboardApiService Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Lote #@LoteId — CheeseChain</PageTitle>
+
+@if (!Auth.IsAuthenticated)
+{
+    <div class="cc-page-loading">
+        <div class="cc-spinner"></div>
+    </div>
+}
+else if (_cargando)
+{
+    <div class="cc-page-loading">
+        <div class="cc-spinner"></div>
+        <p style="font-size:14px;color:var(--cc-muted)">Cargando lote…</p>
+    </div>
+}
+else if (_lote is null)
+{
+    <div class="cc-page-error">
+        <i class="bi bi-exclamation-circle"></i>
+        <h2>Lote no encontrado</h2>
+        <p>No existe el lote #@LoteId o no tienes acceso a él.</p>
+        <button class="cc-btn-back-lg" @onclick='() => Nav.NavigateTo("/dashboard")'>
+            <i class="bi bi-arrow-left"></i> Volver al dashboard
+        </button>
+    </div>
+}
+else
+{
+    <div class="cc-ld-page">
+
+        @* ── Cabecera ──────────────────────────────────────────────────────── *@
+        <div class="cc-ld-header">
+            <button class="cc-btn-back" @onclick='() => Nav.NavigateTo("/dashboard")'
+                    title="Volver al dashboard">
+                <i class="bi bi-arrow-left"></i>
+            </button>
+            <div>
+                <div class="cc-ld-eyebrow">Lote #@_lote.Id</div>
+                <div class="cc-ld-title">@_lote.TipoQueso</div>
+            </div>
+            <span class="cc-pill @EstadoPill(_lote.Status) cc-ld-pill">
+                <span class="cc-dot @DotPill(_lote.Status)"></span>
+                @EstadoLabel(_lote.Status)
+            </span>
+        </div>
+
+        @* ── Datos básicos ─────────────────────────────────────────────────── *@
+        <div class="cc-ld-meta-grid">
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Fabricante</div>
+                <div class="cc-ld-meta-val cc-mono-sm">@Truncar(_lote.FabricanteAddress)</div>
+            </div>
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Elaboración</div>
+                <div class="cc-ld-meta-val">@_lote.FechaElaboracion.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Caducidad</div>
+                <div class="cc-ld-meta-val @(EsCaducado() ? "cc-ld-alerta" : "")">
+                    @_lote.FechaCaducidad.ToString("dd MMM yyyy")
+                    @if (EsCaducado()) { <i class="bi bi-exclamation-triangle-fill"></i> }
+                </div>
+            </div>
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Cantidad</div>
+                <div class="cc-ld-meta-val">
+                    @if (_lote.UnidadesVendidas > 0)
+                    {
+                        <span>@(_lote.NumUnidades - _lote.UnidadesVendidas) disp. de @_lote.NumUnidades</span>
+                        <span style="font-size:11px;color:var(--cc-muted)"> (@_lote.UnidadesVendidas vendidas)</span>
+                    }
+                    else
+                    {
+                        @_lote.NumUnidades
+                    }
+                    <span style="color:var(--cc-muted)"> · @_lote.CantidadGramos g</span>
+                </div>
+            </div>
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Temp. requerida</div>
+                <div class="cc-ld-meta-val">@_lote.TemperaturaMinRequerida °C – @_lote.TemperaturaMaxRequerida °C</div>
+            </div>
+            <div class="cc-ld-meta-item">
+                <div class="cc-ld-meta-label">Humedad requerida</div>
+                <div class="cc-ld-meta-val">@_lote.HumedadMinRequerida % – @_lote.HumedadMaxRequerida %</div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_lote.DenominacionOrigen))
+            {
+                <div class="cc-ld-meta-item cc-ld-meta-wide">
+                    <div class="cc-ld-meta-label">Denominación de Origen</div>
+                    <div class="cc-ld-meta-val">@_lote.DenominacionOrigen</div>
+                </div>
+            }
+        </div>
+
+        @* ── Gráfica temperatura / humedad ─────────────────────────────────── *@
+        @if (_lote.Checkpoints.Count > 0)
+        {
+            <div class="cc-ld-section">
+                <div class="cc-ld-section-title">
+                    <i class="bi bi-thermometer-half" style="color:var(--cc-amber-600)"></i>
+                    Evolución temperatura / humedad
+                </div>
+                <div class="cc-chart-wrap">
+                    <canvas id="cc-ld-chart"></canvas>
+                </div>
+            </div>
+        }
+
+        @* ── Mapa Leaflet ──────────────────────────────────────────────────── *@
+        @if (_lote.Checkpoints.Count > 0)
+        {
+            <div class="cc-ld-section">
+                <div class="cc-ld-section-title">
+                    <i class="bi bi-geo-alt-fill" style="color:var(--cc-green-600)"></i>
+                    Ruta del lote
+                </div>
+                <div id="cc-ld-map"></div>
+            </div>
+        }
+
+        @* ── Historial de checkpoints ──────────────────────────────────────── *@
+        <div class="cc-ld-section">
+            <div class="cc-ld-section-title">
+                <i class="bi bi-clock-history" style="color:var(--cc-blue-600)"></i>
+                Checkpoints (@_lote.Checkpoints.Count)
+            </div>
+
+            @if (_lote.Checkpoints.Count == 0)
+            {
+                <div style="font-size:13px;color:var(--cc-muted);padding:.5rem 0">
+                    <i class="bi bi-inbox"></i> Sin checkpoints registrados aún.
+                </div>
+            }
+            else
+            {
+                <div class="cc-ld-timeline">
+                    @{ int idx = 0; }
+                    @foreach (var cp in _lote.Checkpoints.OrderBy(c => c.Timestamp))
+                    {
+                        idx++;
+                        var tieneAlerta = cp.AlertaCadenaFrio;
+                        <div class="cc-ld-cp @(tieneAlerta ? "cc-ld-cp-alerta" : "")">
+                            <div class="cc-ld-cp-num">@idx</div>
+                            <div class="cc-ld-cp-body">
+                                <div class="cc-ld-cp-top">
+                                    <span class="cc-ld-cp-tipo">@TipoLabel(cp.TipoCheckpoint)</span>
+                                    <span class="cc-ld-cp-fecha">@cp.Timestamp.ToString("dd MMM yyyy · HH:mm")</span>
+                                </div>
+                                <div class="cc-ld-cp-actor">
+                                    <i class="bi bi-person-fill"></i> @cp.ActorNombre
+                                    @if (!string.IsNullOrWhiteSpace(cp.UbicacionNombre))
+                                    {
+                                        <span> &nbsp;·&nbsp; <i class="bi bi-geo-alt"></i> @cp.UbicacionNombre</span>
+                                    }
+                                </div>
+                                <div class="cc-ld-cp-sensors">
+                                    <span class="cc-ld-sensor @(tieneAlerta ? "cc-ld-sensor-alert" : "")">
+                                        <i class="bi bi-thermometer-half"></i> @cp.Temperatura.ToString("F1") °C
+                                    </span>
+                                    <span class="cc-ld-sensor">
+                                        <i class="bi bi-droplet-half"></i> @cp.Humedad %
+                                    </span>
+                                    @if (tieneAlerta)
+                                    {
+                                        <span class="cc-ld-sensor cc-ld-sensor-alert">
+                                            <i class="bi bi-exclamation-triangle-fill"></i> Alerta cadena frío
+                                        </span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(cp.Notas))
+                                {
+                                    <div class="cc-ld-cp-notas">@cp.Notas</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @* ── Cadena de custodia ────────────────────────────────────────────── *@
+        <div class="cc-ld-section">
+            <div class="cc-ld-section-title">
+                <i class="bi bi-arrow-left-right" style="color:var(--cc-blue-600)"></i>
+                Cadena de custodia (@_transferencias.Count)
+            </div>
+
+            @if (_transferencias.Count == 0)
+            {
+                <div style="font-size:13px;color:var(--cc-muted);padding:.5rem 0">
+                    <i class="bi bi-inbox"></i> Sin transferencias registradas.
+                </div>
+            }
+            else
+            {
+                <div style="display:flex;flex-direction:column;gap:.6rem;margin-top:.25rem">
+                @foreach (var t in _transferencias.OrderBy(t => t.FechaSolicitud))
+                {
+                    var esAceptada  = t.Status == CheeseChain.Shared.Enums.TransferStatus.Accepted;
+                    var esRechazada = t.Status == CheeseChain.Shared.Enums.TransferStatus.Rejected;
+
+                    var fromLabel = t.FromNombre ?? Truncar(t.FromAddress);
+                    var toLabel   = t.ToNombre   ?? Truncar(t.ToAddress);
+                    var fromRol   = t.FromRol ?? "Actor";
+                    var toRol     = t.ToRol   ?? "Actor";
+
+                    <div class="cc-ld-transfer @(esAceptada ? "cc-ld-transfer-ok" : esRechazada ? "cc-ld-transfer-rej" : "cc-ld-transfer-pend")">
+
+                        @* Icono de estado *@
+                        <div class="cc-ld-transfer-icon">
+                            <i class="bi @(esAceptada ? "bi-check2-circle" : esRechazada ? "bi-x-circle" : "bi-hourglass-split")"></i>
+                        </div>
+
+                        <div class="cc-ld-transfer-body" style="flex:1;min-width:0">
+
+                            @* FROM → TO con nombre y rol *@
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+                                <div style="display:flex;align-items:center;gap:4px">
+                                    <span style="font-size:15px">@RolEmoji(fromRol)</span>
+                                    <div>
+                                        <div style="font-size:13px;font-weight:600;color:var(--cc-gray-800);line-height:1.2">@fromLabel</div>
+                                        <div style="font-size:10px;color:var(--cc-muted);line-height:1.1">@RolLabel(fromRol)</div>
+                                    </div>
+                                </div>
+
+                                <i class="bi bi-arrow-right" style="font-size:13px;color:var(--cc-muted);flex-shrink:0"></i>
+
+                                <div style="display:flex;align-items:center;gap:4px">
+                                    <span style="font-size:15px">@RolEmoji(toRol)</span>
+                                    <div>
+                                        <div style="font-size:13px;font-weight:600;color:var(--cc-gray-800);line-height:1.2">@toLabel</div>
+                                        <div style="font-size:10px;color:var(--cc-muted);line-height:1.1">@RolLabel(toRol)</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @* Meta: fecha y estado *@
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                <span style="font-size:11px;color:var(--cc-muted)">
+                                    <i class="bi bi-calendar3" style="font-size:10px"></i>
+                                    @t.FechaSolicitud.ToString("dd MMM yyyy · HH:mm")
+                                </span>
+                                <span class="cc-badge @(esAceptada ? "cc-badge-ok" : esRechazada ? "cc-badge-rej" : "cc-badge-pend")">
+                                    @(esAceptada ? "✓ Aceptada" : esRechazada ? "✗ Rechazada" : "⏳ Pendiente")
+                                </span>
+                            </div>
+
+                        </div>
+                    </div>
+                }
+                </div>
+            }
+        </div>
+
+        @* ── Acciones rápidas ──────────────────────────────────────────────── *@
+        <div class="cc-ld-section cc-ld-actions-bar">
+            <a href="/trazabilidad/@_lote.Id" target="_blank"
+               class="cc-action-tile cc-action-tile-trace" style="flex:1">
+                <i class="bi bi-box-arrow-up-right"></i>
+                Vista pública
+            </a>
+            <a href="http://localhost:5165/api/v1/lotes/@(_lote.Id)/qr"
+               target="_blank"
+               class="cc-action-tile cc-action-tile-qr" style="flex:1">
+                <i class="bi bi-qr-code"></i>
+                Descargar QR
+            </a>
+        </div>
+
+    </div>
+}
+
+@code {
+    [Parameter] public int LoteId { get; set; }
+
+    private LoteQueso?             _lote           = null;
+    private List<Transferencia>    _transferencias = new();
+    private bool                   _cargando       = true;
+    private bool                   _jsListo        = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated)
+        {
+            _cargando = false;
+            return;
+        }
+        await Cargar();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // No usar firstRender como guardia — en Blazor WASM el primer render
+        // ocurre mientras _lote todavía es null (loading). Usamos _jsListo solo.
+        if (_jsListo || _lote is null) return;
+        _jsListo = true;
+
+        // Gráfica temperatura / humedad
+        if (_lote.Checkpoints.Count > 0)
+        {
+            var labels = _lote.Checkpoints
+                .OrderBy(c => c.Timestamp)
+                .Select(c => c.Timestamp.ToString("dd MMM"))
+                .ToArray();
+            var temps = _lote.Checkpoints.OrderBy(c => c.Timestamp)
+                .Select(c => c.Temperatura).ToArray();
+            var hums = _lote.Checkpoints.OrderBy(c => c.Timestamp)
+                .Select(c => (double)c.Humedad).ToArray();
+
+            try
+            {
+                await JS.InvokeVoidAsync("CheeseChain.renderTempChart",
+                    "cc-ld-chart", labels, temps, hums,
+                    _lote.TemperaturaMinRequerida, _lote.TemperaturaMaxRequerida);
+            }
+            catch { }
+        }
+
+        // Mapa Leaflet
+        static (double lat, double lon) FallbackCoords(string tipo, int idx) => tipo switch
+        {
+            "Fabricacion"     => (39.862,  -2.967),
+            "SalidaFabrica"   => (39.862,  -2.967),
+            "LlegadaHub"      => (40.416,  -3.703),
+            "SalidaHub"       => (40.416,  -3.703),
+            "LlegadaComercio" => (41.385,   2.173),
+            "EnVenta"         => (41.385,   2.173),
+            _                 => (40.0 + idx * 0.3, -3.0 + idx * 0.4)
+        };
+
+        var puntosMap = _lote.Checkpoints
+            .OrderBy(c => c.Timestamp)
+            .Select((c, i) =>
+            {
+                var lat = (c.Latitud  != 0) ? c.Latitud  : FallbackCoords(c.TipoCheckpoint, i).lat;
+                var lon = (c.Longitud != 0) ? c.Longitud : FallbackCoords(c.TipoCheckpoint, i).lon;
+                return new MapCheckpointDto(lat, lon, c.TipoCheckpoint,
+                    c.ActorNombre, c.Temperatura, c.Humedad,
+                    c.AlertaCadenaFrio, c.UbicacionNombre);
+            })
+            .ToArray();
+
+        if (puntosMap.Length > 0)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("CheeseChain.renderLeafletMap",
+                    "cc-ld-map", puntosMap);
+            }
+            catch { }
+        }
+    }
+
+    private async Task Cargar()
+    {
+        _cargando = true;
+        var taskLote  = Api.GetLoteByIdAsync(LoteId);
+        var taskTrans = Api.GetTransferenciasPorLoteAsync(LoteId);
+        await Task.WhenAll(taskLote, taskTrans);
+        _lote           = taskLote.Result;
+        _transferencias = taskTrans.Result;
+        _cargando       = false;
+    }
+
+    bool EsCaducado() =>
+        _lote is not null && _lote.FechaCaducidad < DateTime.UtcNow;
+
+    static string Truncar(string addr) =>
+        addr.Length > 12 ? $"{addr[..6]}…{addr[^4..]}" : addr;
+
+    static string RolEmoji(string? rol) => (rol ?? "") switch
+    {
+        var r when r.Contains("Fabricante")         => "🧀",
+        var r when r.Contains("Hub")                => "🚚",
+        var r when r.Contains("Comercio")           => "🏪",
+        var r when r.Contains("Admin")              => "👑",
+        _                                           => "👤"
+    };
+
+    static string RolLabel(string? rol) => (rol ?? "") switch
+    {
+        var r when r.Contains("Fabricante")         => "Fabricante",
+        var r when r.Contains("Hub")                => "Hub Logístico",
+        var r when r.Contains("Comercio")           => "Comercio Detallista",
+        var r when r.Contains("Admin")              => "Administrador",
+        _                                           => "Actor"
+    };
+
+    static string TipoLabel(string tipo) => tipo switch
+    {
+        "Fabricacion"     => "Fabricación",
+        "SalidaFabrica"   => "Salida de fábrica",
+        "LlegadaHub"      => "Llegada al hub",
+        "SalidaHub"       => "Salida del hub",
+        "LlegadaComercio" => "Llegada al comercio",
+        "EnVenta"         => "En venta",
+        _                 => tipo
+    };
+
+    static string EstadoLabel(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "Fabricado",
+        LoteStatus.EnTransito => "En tránsito",
+        LoteStatus.EnHub      => "En hub",
+        LoteStatus.SalidaHub  => "Salida hub",
+        LoteStatus.EnComercio => "En comercio",
+        LoteStatus.Retirado   => "Retirado",
+        _                     => s.ToString()
+    };
+
+    static string EstadoPill(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "cc-pill-green",
+        LoteStatus.EnComercio => "cc-pill-amber",
+        LoteStatus.Retirado   => "cc-pill-red",
+        _                     => "cc-pill-neutral"
+    };
+
+    static string DotPill(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "cc-dot-green",
+        LoteStatus.EnComercio => "cc-dot-amber",
+        LoteStatus.Retirado   => "cc-dot-red",
+        _                     => "cc-dot"
+    };
+}

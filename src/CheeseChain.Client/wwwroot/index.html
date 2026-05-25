@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>CheeseChain — Trazabilidad de Quesos</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+
+    <!-- Bootstrap 5 -->
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css" />
+    <!-- CheeseChain styles -->
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="CheeseChain.Client.styles.css" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="cc-loading-screen">
+            <div class="cc-loading-logo">
+                <i class="bi bi-circle-fill" style="color:#BA7517;font-size:2rem"></i>
+                <i class="bi bi-circle-fill" style="color:#EF9F27;font-size:1.3rem;margin-left:4px"></i>
+                <i class="bi bi-circle-fill" style="color:#FAC775;font-size:.8rem;margin-left:4px"></i>
+            </div>
+            <p class="cc-loading-text">Cargando CheeseChain…</p>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" class="cc-error-ui">
+        Error inesperado. <a href="." class="cc-error-reload">Recargar</a>
+        <span class="cc-error-dismiss">✕</span>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <!-- Stripe.js v3 -->
+    <script src="https://js.stripe.com/v3/"></script>
+    <!-- CheeseChain JS Interop -->
+    <script src="js/cheesechain.js"></script>
+
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

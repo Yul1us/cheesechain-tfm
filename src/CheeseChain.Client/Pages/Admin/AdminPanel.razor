@@ -1,0 +1,423 @@
+@page "/admin"
+@layout DashboardLayout
+@inject WalletAuthService Auth
+@inject DashboardApiService Api
+@inject NavigationManager Nav
+
+<div class="cc-role-@RolCss() cc-admin-root">
+
+    @* ── HEADER ──────────────────────────────────────────────────────────── *@
+    <div class="cc-admin-page-header">
+        <div style="display:flex;align-items:center;gap:12px">
+            <button class="cc-btn-back" @onclick='() => Nav.NavigateTo("/dashboard")'
+                    title="Volver al dashboard">
+                <i class="bi bi-arrow-left"></i>
+            </button>
+            <div>
+                <h1 class="cc-admin-title">
+                    <i class="bi bi-people-fill"></i> Gestión de Actores
+                </h1>
+                <p class="cc-admin-subtitle">
+                    @_actores.Count actor(es) registrados ·
+                    @_actores.Count(a => a.Status == ActorStatus.Pending) pendientes de aprobación
+                </p>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+            <button class="cc-btn-sync" @onclick="SincronizarBlockchain"
+                    disabled="@_sincronizando" title="Re-registra todos los actores en el contrato (usar tras reiniciar Anvil)">
+                @if (_sincronizando)
+                { <span class="cc-spinner" style="width:13px;height:13px;border-width:2px;margin-right:5px"></span> }
+                else
+                { <i class="bi bi-arrow-repeat"></i> }
+                Sincronizar blockchain
+            </button>
+            <button class="cc-btn-submit" style="height:40px;padding:0 18px;font-size:14px"
+                    @onclick="() => _drawerVisible = true">
+                <i class="bi bi-person-plus-fill"></i> Nuevo actor
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_syncMsg))
+    {
+        <div class="@(_syncOk ? "cc-sync-ok" : "cc-sync-error")" style="margin:0 0 14px">
+            <i class="bi @(_syncOk ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill")"></i>
+            @_syncMsg
+        </div>
+    }
+
+    @* ── FILTROS ─────────────────────────────────────────────────────────── *@
+    <div class="cc-admin-filters">
+        <button class="cc-filter-chip @(_filtro=="todos"?"cc-filter-active":"")" @onclick='() => _filtro = "todos"'>
+            Todos <span class="cc-filter-count">@_actores.Count</span>
+        </button>
+        <button class="cc-filter-chip @(_filtro=="pending"?"cc-filter-active":"")" @onclick='() => _filtro = "pending"'>
+            Pendientes <span class="cc-filter-count cc-count-amber">@_actores.Count(a => a.Status == ActorStatus.Pending)</span>
+        </button>
+        <button class="cc-filter-chip @(_filtro=="approved"?"cc-filter-active":"")" @onclick='() => _filtro = "approved"'>
+            Aprobados <span class="cc-filter-count cc-count-green">@_actores.Count(a => a.Status == ActorStatus.Approved)</span>
+        </button>
+        <button class="cc-filter-chip @(_filtro=="rejected"?"cc-filter-active":"")" @onclick='() => _filtro = "rejected"'>
+            Rechazados <span class="cc-filter-count cc-count-red">@_actores.Count(a => a.Status == ActorStatus.Rejected)</span>
+        </button>
+    </div>
+
+    @* ── LISTA DE ACTORES ────────────────────────────────────────────────── *@
+    @if (_cargando)
+    {
+        <div class="cc-admin-loading">
+            <span class="cc-spinner"></span>
+            <span>Cargando actores…</span>
+        </div>
+    }
+    else if (!ActoresFiltrados.Any())
+    {
+        <div class="cc-admin-empty">
+            <i class="bi bi-person-x" style="font-size:2.5rem;opacity:.3"></i>
+            <p>No hay actores en esta categoría.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cc-actor-list">
+            @foreach (var actor in ActoresFiltrados)
+            {
+                <div class="cc-actor-card cc-actor-status-@actor.Status.ToString().ToLower()">
+
+                    @* Avatar / monogram *@
+                    <div class="cc-actor-avatar cc-avatar-rol-@RolCssOf(actor.Role)">
+                        @Iniciales(actor.Nombre)
+                    </div>
+
+                    @* Info principal *@
+                    <div class="cc-actor-info">
+                        <div class="cc-actor-nombre">@actor.Nombre</div>
+                        <div class="cc-actor-wallet">
+                            <i class="bi bi-wallet2"></i>
+                            @ShortAddr(actor.Address)
+                        </div>
+                        @if (!string.IsNullOrEmpty(actor.Ubicacion))
+                        {
+                            <div class="cc-actor-ubicacion">
+                                <i class="bi bi-geo-alt"></i>
+                                @actor.Ubicacion
+                            </div>
+                        }
+                    </div>
+
+                    @* Badges *@
+                    <div class="cc-actor-badges">
+                        <span class="cc-rol-badge cc-rol-@RolCssOf(actor.Role)">
+                            @RolLabel(actor.Role)
+                        </span>
+                        <span class="cc-status-badge cc-status-@actor.Status.ToString().ToLower()">
+                            @StatusLabel(actor.Status)
+                        </span>
+                        <span class="cc-actor-fecha">
+                            <i class="bi bi-calendar3"></i>
+                            @actor.FechaRegistro.ToString("dd/MM/yyyy")
+                        </span>
+                    </div>
+
+                    @* Acciones *@
+                    <div class="cc-actor-actions">
+                        @if (actor.Status == ActorStatus.Pending)
+                        {
+                            <button class="cc-btn-aprobar"
+                                    disabled="@(_aprobando.Contains(actor.Id))"
+                                    @onclick="() => Aprobar(actor)">
+                                @if (_aprobando.Contains(actor.Id))
+                                {
+                                    <span class="cc-spinner" style="width:13px;height:13px;border-width:2px"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-check-circle-fill"></i>
+                                }
+                                Aprobar
+                            </button>
+                        }
+                        else if (actor.Status == ActorStatus.Approved)
+                        {
+                            <span class="cc-actor-approved-label">
+                                <i class="bi bi-patch-check-fill"></i> Aprobado
+                            </span>
+                        }
+                    </div>
+
+                </div>
+            }
+        </div>
+    }
+
+    @* ── ERROR GLOBAL ────────────────────────────────────────────────────── *@
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cc-auth-error" style="margin:1rem 0">
+            <i class="bi bi-exclamation-triangle-fill"></i> @_error
+        </div>
+    }
+
+</div>
+
+@* ── DRAWER: REGISTRAR ACTOR ─────────────────────────────────────────────── *@
+@if (_drawerVisible)
+{
+    <div class="cc-drawer-overlay" @onclick="CerrarDrawer">
+        <div class="cc-role-@RolCss() cc-drawer" @onclick:stopPropagation>
+
+            <div class="cc-drawer-handle"></div>
+
+            @if (_actorRegistrado is not null)
+            {
+                @* Pantalla de éxito *@
+                <div class="cc-success-screen">
+                    <div class="cc-success-icon">
+                        <i class="bi bi-check-lg"></i>
+                    </div>
+                    <h2 class="cc-success-title">¡Actor registrado!</h2>
+                    <p class="cc-success-sub">
+                        @_actorRegistrado.Nombre — @RolLabel(_actorRegistrado.Role)
+                    </p>
+                    <p class="cc-success-sub" style="font-size:12px;opacity:.7">
+                        @_actorRegistrado.Address
+                    </p>
+                    <div class="cc-drawer-actions">
+                        <button class="cc-btn-submit" @onclick="CerrarDrawerYRefrescar">Cerrar</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="cc-drawer-title">
+                    <i class="bi bi-person-plus-fill"></i>
+                    Registrar nuevo actor
+                </div>
+
+                <EditForm Model="_newActor" OnValidSubmit="RegistrarActor">
+                    <DataAnnotationsValidator />
+
+                    <div class="cc-form-section-label">Identidad</div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Nombre del actor *</label>
+                        <InputText class="cc-form-input" @bind-Value="_newActor.Nombre"
+                                   placeholder="ej: Quesos La Mancha S.L." />
+                        <ValidationMessage For="() => _newActor.Nombre" class="cc-form-error" />
+                    </div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Dirección Wallet (0x…) *</label>
+                        <InputText class="cc-form-input" @bind-Value="_newActor.DireccionWallet"
+                                   placeholder="0x0000000000000000000000000000000000000000" />
+                        <ValidationMessage For="() => _newActor.DireccionWallet" class="cc-form-error" />
+                    </div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Rol *</label>
+                        <InputSelect class="cc-form-input cc-form-select" @bind-Value="_newActor.Rol">
+                            <option value="@ActorRole.Fabricante">Fabricante</option>
+                            <option value="@ActorRole.HubLogistico">Hub Logístico</option>
+                            <option value="@ActorRole.ComercioDetallista">Comercio Detallista</option>
+                        </InputSelect>
+                        <ValidationMessage For="() => _newActor.Rol" class="cc-form-error" />
+                    </div>
+
+                    <div class="cc-form-divider"></div>
+                    <div class="cc-form-section-label">Ubicación</div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Descripción de ubicación</label>
+                        <InputText class="cc-form-input" @bind-Value="_newActor.Ubicacion"
+                                   placeholder="ej: La Mancha, España" />
+                    </div>
+
+                    <div class="cc-form-row">
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Latitud</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_newActor.Latitud"
+                                         placeholder="40.41" />
+                            <ValidationMessage For="() => _newActor.Latitud" class="cc-form-error" />
+                        </div>
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Longitud</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_newActor.Longitud"
+                                         placeholder="-3.70" />
+                            <ValidationMessage For="() => _newActor.Longitud" class="cc-form-error" />
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_drawerError))
+                    {
+                        <div class="cc-auth-error" style="margin-top:.5rem">
+                            <i class="bi bi-exclamation-triangle-fill"></i> @_drawerError
+                        </div>
+                    }
+
+                    <div class="cc-drawer-actions">
+                        <button type="button" class="cc-btn-cancel"
+                                @onclick="CerrarDrawer" disabled="@_registrando">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="cc-btn-submit" disabled="@_registrando">
+                            @if (_registrando)
+                            { <span class="cc-spinner" style="width:16px;height:16px;border-width:2px"></span> }
+                            else
+                            { <i class="bi bi-person-check-fill"></i> }
+                            Registrar
+                        </button>
+                    </div>
+                </EditForm>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    private List<Actor>    _actores        = new();
+    private bool           _cargando       = true;
+    private string         _filtro         = "todos";
+    private string         _error          = string.Empty;
+
+    // Sincronizar blockchain
+    private bool           _sincronizando  = false;
+    private string         _syncMsg        = string.Empty;
+    private bool           _syncOk         = false;
+
+    // Aprobar
+    private HashSet<int>   _aprobando      = new();
+
+    // Drawer registrar
+    private bool           _drawerVisible  = false;
+    private CrearActorDto  _newActor       = new();
+    private Actor?         _actorRegistrado = null;
+    private bool           _registrando    = false;
+    private string         _drawerError    = string.Empty;
+
+    private IEnumerable<Actor> ActoresFiltrados => _filtro switch
+    {
+        "pending"  => _actores.Where(a => a.Status == ActorStatus.Pending),
+        "approved" => _actores.Where(a => a.Status == ActorStatus.Approved),
+        "rejected" => _actores.Where(a => a.Status == ActorStatus.Rejected),
+        _          => _actores
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/dashboard"); return; }
+        await CargarActores();
+    }
+
+    private async Task CargarActores()
+    {
+        _cargando = true;
+        _actores = await Api.GetActoresAsync();
+        // Ordenar: primero pendientes, luego el resto por fecha desc
+        _actores = _actores
+            .OrderBy(a => a.Status != ActorStatus.Pending)
+            .ThenByDescending(a => a.FechaRegistro)
+            .ToList();
+        _cargando = false;
+    }
+
+    private async Task SincronizarBlockchain()
+    {
+        _sincronizando = true;
+        _syncMsg       = string.Empty;
+
+        var (ok, err) = await Api.SincronizarBlockchainAsync();
+
+        _sincronizando = false;
+        _syncOk  = ok;
+        _syncMsg = ok
+            ? "Blockchain sincronizada correctamente. Todos los actores están registrados on-chain."
+            : $"Error al sincronizar: {err}";
+
+        if (ok) await CargarActores();
+
+        // Limpiar mensaje tras 5 segundos
+        await Task.Delay(5000);
+        _syncMsg = string.Empty;
+        StateHasChanged();
+    }
+
+    private async Task Aprobar(Actor actor)
+    {
+        _error = string.Empty;
+        _aprobando.Add(actor.Id);
+        var (ok, err) = await Api.AprobarActorAsync(actor.Id);
+        _aprobando.Remove(actor.Id);
+
+        if (!ok) { _error = err; return; }
+
+        // Actualizar localmente para feedback inmediato
+        actor.Status = ActorStatus.Approved;
+        StateHasChanged();
+    }
+
+    private async Task RegistrarActor()
+    {
+        _registrando = true; _drawerError = string.Empty;
+        var (data, err) = await Api.RegistrarActorAsync(_newActor);
+        _registrando = false;
+
+        if (data is null) { _drawerError = err; return; }
+        _actorRegistrado = data;
+    }
+
+    private void CerrarDrawer()
+    {
+        _drawerVisible   = false;
+        _actorRegistrado = null;
+        _drawerError     = string.Empty;
+        _newActor        = new CrearActorDto { Rol = ActorRole.Fabricante };
+    }
+
+    private async Task CerrarDrawerYRefrescar()
+    {
+        CerrarDrawer();
+        await CargarActores();
+    }
+
+    // ── Helpers de presentación ──────────────────────────────────────────────
+    string RolCss() => (Auth.Rol ?? "").ToLowerInvariant()
+        .Replace("í","i").Replace("é","e").Replace("ú","u").Replace(" ","");
+
+    static string RolCssOf(ActorRole r) => r switch
+    {
+        ActorRole.Fabricante          => "fabricante",
+        ActorRole.HubLogistico        => "hub",
+        ActorRole.ComercioDetallista  => "comercio",
+        _                             => "none"
+    };
+
+    static string RolLabel(ActorRole r) => r switch
+    {
+        ActorRole.Fabricante          => "Fabricante",
+        ActorRole.HubLogistico        => "Hub Logístico",
+        ActorRole.ComercioDetallista  => "Comercio",
+        _                             => "Sin rol"
+    };
+
+    static string StatusLabel(ActorStatus s) => s switch
+    {
+        ActorStatus.Approved => "Aprobado",
+        ActorStatus.Pending  => "Pendiente",
+        ActorStatus.Rejected => "Rechazado",
+        ActorStatus.Canceled => "Cancelado",
+        _                    => s.ToString()
+    };
+
+    static string ShortAddr(string a) =>
+        a.Length > 14 ? $"{a[..8]}…{a[^6..]}" : a;
+
+    static string Iniciales(string nombre)
+    {
+        var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return partes.Length >= 2
+            ? $"{partes[0][0]}{partes[1][0]}".ToUpper()
+            : nombre.Length > 0 ? nombre[..1].ToUpper() : "?";
+    }
+}

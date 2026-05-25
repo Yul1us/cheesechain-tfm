@@ -1,0 +1,824 @@
+@page "/dashboard"
+@layout DashboardLayout
+@inject WalletAuthService Auth
+@inject DashboardApiService Api
+@inject UnsplashService Unsplash
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Dashboard — CheeseChain</PageTitle>
+
+@if (!Auth.IsAuthenticated)
+{
+    @* ── PANTALLA DE CONEXIÓN ────────────────────────────────────────────── *@
+    <div class="cc-connect-screen">
+        <div class="cc-connect-logo">
+            <i class="bi bi-circle-fill" style="color:var(--cc-amber-600)"></i>
+        </div>
+        <h1 class="cc-connect-title">CheeseChain</h1>
+        <p class="cc-connect-sub">Conecta tu wallet para acceder al panel de gestión de lotes.</p>
+
+        <button class="cc-btn-metamask" @onclick="LoginMetaMask" disabled="@_cargando">
+            @if (_cargando && _modo == "metamask")
+            { <span class="cc-spinner" style="width:16px;height:16px;border-width:2px"></span> }
+            else
+            { <i class="bi bi-wallet2" style="font-size:18px"></i> }
+            Conectar con MetaMask
+        </button>
+
+        <div class="cc-divider"><span>o acceso de desarrollo</span></div>
+
+        <div class="cc-dev-section">
+            <div class="cc-dev-title">
+                <i class="bi bi-code-slash"></i> Dev Login (sin MetaMask)
+            </div>
+            <select class="cc-dev-select" @bind="_devWallet">
+                <option value="">— selecciona un actor —</option>
+                <option value="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266">
+                    👑 Admin (deployer) · 0xf39F…b92266
+                </option>
+                <option value="0x70997970C51812dc3A010C7d01b50e0d17dc79C8">
+                    Fabricante · 0x7099…79C8
+                </option>
+                <option value="0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC">
+                    Hub Logístico · 0x3C44…93BC
+                </option>
+                <option value="0x90F79bf6EB2c4f870365E785982E1f101E93b906">
+                    Comercio · 0x90F7…b906
+                </option>
+            </select>
+            <button class="cc-btn-dev" @onclick="LoginDev"
+                    disabled="@(_cargando || string.IsNullOrEmpty(_devWallet))">
+                @if (_cargando && _modo == "dev")
+                { <span class="cc-spinner" style="width:14px;height:14px;border-width:2px;margin-right:6px"></span> }
+                Acceder sin firmar
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="cc-auth-error">
+                <i class="bi bi-exclamation-triangle-fill"></i> @_error
+            </div>
+        }
+    </div>
+}
+else
+{
+    @* ── DASHBOARD: contenedor con theming por rol ───────────────────────── *@
+    <div class="cc-role-@RolCss()">
+
+        @* ── Bienvenida + counter card ───────────────────────────────────── *@
+        <div class="cc-section" style="border-bottom:none;padding-bottom:.5rem">
+
+            <div class="cc-welcome-card" style="background:linear-gradient(135deg,var(--cc-role-bg,var(--cc-amber-50)) 0%,#fff 65%)">
+                <p class="cc-welcome-name">
+                    <i class="bi bi-hand-wave" style="color:var(--cc-role-accent,var(--cc-amber-400))"></i>
+                    Hola, @Auth.Nombre
+                </p>
+                <p class="cc-welcome-sub">@Auth.Rol</p>
+            </div>
+
+            @* Counter card — número de lotes del actor *@
+            <div class="cc-lote-counter">
+                <div class="cc-lote-counter-icon">
+                    <i class="@IconRol()"></i>
+                </div>
+                <div>
+                    <div class="cc-lote-counter-num">@_lotes.Count</div>
+                    <div class="cc-lote-counter-lbl">lotes bajo tu gestión</div>
+                </div>
+            </div>
+
+            @* Stats secundarias *@
+            <div class="cc-stats-row">
+                <div class="cc-stat-card">
+                    <div class="cc-stat-num" style="color:var(--cc-role-accent,var(--cc-amber-600))">
+                        @_lotes.Sum(l => l.Checkpoints.Count)
+                    </div>
+                    <div class="cc-stat-lbl">Checkpoints</div>
+                </div>
+                <div class="cc-stat-card">
+                    <div class="cc-stat-num" style="color:var(--cc-green-600)">
+                        @_lotes.Count(l => l.Status != LoteStatus.Retirado)
+                    </div>
+                    <div class="cc-stat-lbl">Activos</div>
+                </div>
+                <div class="cc-stat-card">
+                    <div class="cc-stat-num"
+                         style="color:@(_lotes.Any(l=>l.Status==LoteStatus.Retirado)?"var(--cc-red-600)":"var(--cc-green-600)")">
+                        @_lotes.Count(l => l.Status == LoteStatus.Retirado)
+                    </div>
+                    <div class="cc-stat-lbl">Retirados</div>
+                </div>
+            </div>
+        </div>
+
+        @* ── Transferencias pendientes (Hub y Comercio) ─────────────────── *@
+        @if (VeTransferencias)
+        {
+            <div class="cc-section cc-section-pendientes">
+                <div class="cc-lotes-title" style="margin-bottom:.75rem">
+                    <i class="bi bi-inbox-fill" style="color:var(--cc-role-accent,var(--cc-amber-600))"></i>
+                    Transferencias entrantes
+                    @if (_cargandoPend)
+                    {
+                        <span class="cc-spinner" style="width:12px;height:12px;border-width:2px;margin-left:6px;vertical-align:-2px"></span>
+                    }
+                    @if (_pendientes.Count > 0)
+                    {
+                        <span class="cc-badge-count">@_pendientes.Count</span>
+                    }
+                </div>
+
+                @if (_pendientes.Count == 0 && !_cargandoPend)
+                {
+                    <div style="font-size:13px;color:var(--cc-muted);padding:.5rem 0">
+                        <i class="bi bi-check2-circle"></i> Sin transferencias pendientes
+                    </div>
+                }
+                else
+                {
+                    @foreach (var t in _pendientes)
+                    {
+                        <div class="cc-transferencia-card">
+                            <div class="cc-trans-icon">
+                                <i class="bi bi-truck"></i>
+                            </div>
+                            <div class="cc-trans-body">
+                                <div class="cc-trans-lote">Lote #@t.LoteId</div>
+                                <div class="cc-trans-from">
+                                    De: <span class="cc-mono-sm">@Truncar(t.FromAddress)</span>
+                                </div>
+                                <div class="cc-trans-date">
+                                    @t.FechaSolicitud.ToString("dd MMM · HH:mm")
+                                </div>
+                            </div>
+                            <div class="cc-trans-actions">
+                                <button class="cc-btn-accept"
+                                        @onclick="() => AceptarTransferencia(t.Id)"
+                                        title="Aceptar y tomar custodia">
+                                    <i class="bi bi-check-lg"></i> Aceptar
+                                </button>
+                                <button class="cc-btn-reject"
+                                        @onclick="() => RechazarTransferencia(t.Id)"
+                                        title="Rechazar transferencia">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        @* ── Carrusel de lotes ───────────────────────────────────────────── *@
+        <div class="cc-section" style="border-bottom:none">
+
+            <div class="cc-carousel-header">
+                <span class="cc-lotes-title">
+                    <i class="bi bi-box-seam"></i> Mis lotes
+                    @if (_cargandoLotes)
+                    {
+                        <span class="cc-spinner" style="width:12px;height:12px;border-width:2px;margin-left:6px;vertical-align:-2px"></span>
+                    }
+                </span>
+                <div style="display:flex;gap:6px;align-items:center">
+                    @if (_lotes.Count > 1)
+                    {
+                        <button class="cc-carousel-btn" @onclick="PrevCard"
+                                disabled="@(_idx == 0)" title="Anterior">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <button class="cc-carousel-btn" @onclick="NextCard"
+                                disabled="@(_idx >= _lotes.Count - 1)" title="Siguiente">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    }
+                    @if (PuedeCrearLote)
+                    {
+                        <button class="cc-carousel-btn" @onclick='() => _mostrarDrawer = true'
+                                title="Crear nuevo lote"
+                                style="background:var(--cc-role-accent,var(--cc-amber-600));border-color:var(--cc-role-accent,var(--cc-amber-600));color:#fff">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (_lotes.Count == 0 && !_cargandoLotes)
+            {
+                <div class="cc-empty-state">
+                    <i class="bi bi-inbox"></i>
+                    <p style="margin:0;font-size:14px">Todavía no hay lotes registrados.</p>
+                </div>
+            }
+            else
+            {
+                <div class="cc-carousel" id="cc-lotes-carousel">
+                    @foreach (var lote in _lotes)
+                    {
+                        <div class="cc-lote-card">
+
+                            @* ── Thumbnail de producto ───────────────────── *@
+                            @* Prioridad: 1) IPFS/Pinata  2) Unsplash  3) Placeholder *@
+                            <div class="cc-lote-thumb">
+                                @if (EsHashReal(lote.IpfsMetadataHash))
+                                {
+                                    <img class="cc-lote-thumb-img"
+                                         src="https://gateway.pinata.cloud/ipfs/@lote.IpfsMetadataHash"
+                                         alt="@lote.TipoQueso"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                                    <div class="cc-lote-thumb-ph" style="display:none">
+                                        <span class="cc-thumb-monogram">@Iniciales(lote.TipoQueso)</span>
+                                        <div class="cc-thumb-info">
+                                            <div class="cc-thumb-tipo">@lote.TipoQueso</div>
+                                        </div>
+                                    </div>
+                                }
+                                else if (_unsplashUrls.TryGetValue(lote.Id, out var unsplashUrl) && unsplashUrl is not null)
+                                {
+                                    <img class="cc-lote-thumb-img cc-thumb-unsplash"
+                                         src="@unsplashUrl"
+                                         alt="@lote.TipoQueso"
+                                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                                    <div class="cc-lote-thumb-ph" style="display:none">
+                                        <span class="cc-thumb-monogram">@Iniciales(lote.TipoQueso)</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="cc-lote-thumb-ph">
+                                        <span class="cc-thumb-monogram">@Iniciales(lote.TipoQueso)</span>
+                                        <div class="cc-thumb-info">
+                                            <div class="cc-thumb-tipo">@lote.TipoQueso</div>
+                                        </div>
+                                    </div>
+                                }
+
+                                @* Botón lápiz — siempre visible al hacer hover *@
+                                <button class="cc-thumb-edit-btn"
+                                        title="Cambiar imagen (CID Pinata)"
+                                        @onclick="() => AbrirEditIpfs(lote)"
+                                        @onclick:stopPropagation>
+                                    <i class="bi bi-pencil-fill"></i>
+                                </button>
+                            </div>
+
+                            @* Editor inline de CID *@
+                            @if (_editIpfsLoteId == lote.Id)
+                            {
+                                <div class="cc-ipfs-editor">
+                                    <div class="cc-ipfs-editor-label">
+                                        <i class="bi bi-image"></i> Imagen del lote
+                                    </div>
+
+                                    @* Opción A: subir archivo *@
+                                    <label class="cc-ipfs-upload-label">
+                                        <i class="bi bi-cloud-arrow-up"></i>
+                                        @if (_editIpfsGuardando && _editIpfsSubiendo)
+                                        {
+                                            <span class="cc-spinner" style="width:12px;height:12px;border-width:2px;margin-right:4px"></span>
+                                            <span>Subiendo a Pinata…</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Subir imagen (JPG / PNG / WEBP)</span>
+                                        }
+                                        <InputFile OnChange="e => SubirImagenPinata(e, lote)"
+                                                   accept="image/*"
+                                                   style="display:none" />
+                                    </label>
+
+                                    @* Opción B: pegar CID manualmente *@
+                                    <div class="cc-ipfs-editor-label" style="margin-top:8px">
+                                        <i class="bi bi-link-45deg"></i> O pegar CID manualmente
+                                    </div>
+                                    <div class="cc-ipfs-editor-row">
+                                        <input class="cc-ipfs-editor-input"
+                                               type="text"
+                                               placeholder="bafkrei… o Qm…"
+                                               value="@_editIpfsValor"
+                                               @oninput="e => _editIpfsValor = e.Value?.ToString() ?? string.Empty" />
+                                        <button class="cc-ipfs-save-btn"
+                                                disabled="@_editIpfsGuardando"
+                                                @onclick="() => GuardarIpfs(lote)">
+                                            @if (_editIpfsGuardando && !_editIpfsSubiendo)
+                                            { <span class="cc-spinner" style="width:12px;height:12px;border-width:2px"></span> }
+                                            else
+                                            { <i class="bi bi-check-lg"></i> }
+                                        </button>
+                                        <button class="cc-ipfs-cancel-btn" @onclick="CancelarEditIpfs">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(_editIpfsError))
+                                    {
+                                        <div style="font-size:11px;color:var(--cc-red-600);margin-top:4px">
+                                            @_editIpfsError
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            @* ── Datos del lote ──────────────────────────── *@
+                            <div class="cc-lote-top">
+                                <div>
+                                    <div class="cc-lote-id">Lote #@lote.Id</div>
+                                    <div class="cc-lote-nombre">@lote.TipoQueso</div>
+                                </div>
+                                <span class="cc-pill @EstadoPill(lote.Status)" style="white-space:nowrap;flex-shrink:0">
+                                    <span class="cc-dot @DotPill(lote.Status)"></span>
+                                    @EstadoLabel(lote.Status)
+                                </span>
+                            </div>
+                            <div class="cc-lote-meta">
+                                @if (lote.UnidadesVendidas > 0)
+                                {
+                                    <span title="@lote.UnidadesVendidas vendidas">
+                                        @(lote.NumUnidades - lote.UnidadesVendidas) disp. de @lote.NumUnidades
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>@lote.NumUnidades uds</span>
+                                }
+                                &nbsp;·&nbsp; Cad. @lote.FechaCaducidad.ToString("dd MMM yyyy")
+                                &nbsp;·&nbsp; @lote.Checkpoints.Count checkpoint@(lote.Checkpoints.Count != 1 ? "s" : "")
+                            </div>
+                            @* Badge solo cuando hay transferencia PENDIENTE ── *@
+                            @{
+                                var transActiva = _activasPorLote.TryGetValue(lote.Id, out var ta) ? ta : null;
+                            }
+                            @if (transActiva is not null)
+                            {
+                                <div class="cc-trans-badge cc-trans-badge-pending">
+                                    <i class="bi bi-hourglass-split"></i>
+                                    Pendiente → @Truncar(transActiva.ToAddress)
+                                </div>
+                            }
+
+                            @* ── Cuadrícula de acciones 2×2 ─────────────── *@
+                            @{
+                                var hayActiva = transActiva is not null;
+                            }
+                            <div class="cc-lote-action-grid">
+                                @* Detalle del lote (vista autenticada) *@
+                                <a href="/lotes/@lote.Id"
+                                   class="cc-action-tile cc-action-tile-trace"
+                                   title="Ver detalle completo del lote">
+                                    <i class="bi bi-clipboard2-data-fill"></i>
+                                    Detalle
+                                </a>
+
+                                @* Descargar QR *@
+                                <a href="http://localhost:5165/api/v1/lotes/@(lote.Id)/qr"
+                                   class="cc-action-tile cc-action-tile-qr"
+                                   target="_blank" title="Descargar QR del lote (PNG)">
+                                    <i class="bi bi-qr-code"></i>
+                                    QR
+                                </a>
+
+                                @* Checkpoint *@
+                                <button class="cc-action-tile cc-action-tile-chk"
+                                        @onclick="() => AbrirCheckpoint(lote)"
+                                        title="Registrar checkpoint de trazabilidad">
+                                    <i class="bi bi-geo-alt-fill"></i>
+                                    Checkpoint
+                                </button>
+
+                                @* Transferir (solo si el rol lo permite) *@
+                                @if (PuedeTransferir)
+                                {
+                                    <button class="cc-action-tile cc-action-tile-transfer"
+                                            @onclick="() => AbrirTransferencia(lote)"
+                                            title="@(hayActiva ? "Ya existe una transferencia activa para este lote" : "Transferir custodia del lote")"
+                                            disabled="@hayActiva">
+                                        <i class="bi bi-arrow-left-right"></i>
+                                        Transferir
+                                    </button>
+                                }
+                                else
+                                {
+                                    @* Placeholder para mantener la cuadrícula simétrica *@
+                                    <div></div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @* Dots *@
+                @if (_lotes.Count > 1)
+                {
+                    <div class="cc-carousel-dots">
+                        @for (int i = 0; i < _lotes.Count; i++)
+                        {
+                            var idx = i;
+                            <button class="cc-carousel-dot @(_idx == idx ? "cc-dot-active" : "")"
+                                    @onclick="() => GoToCard(idx)"
+                                    aria-label="Ir al lote @(idx + 1)"></button>
+                        }
+                    </div>
+                }
+            }
+        </div>
+
+        @* Footer *@
+        <div class="cc-footer">
+            <p>Panel de gestión CheeseChain · Datos en tiempo real desde PostgreSQL</p>
+            <div class="cc-footer-brand">
+                <i class="bi bi-circle-fill" style="color:var(--cc-role-accent,var(--cc-amber-600));font-size:12px"></i>
+                CheeseChain · TFM Máster en Blockchain con IA
+            </div>
+        </div>
+
+    </div>  @* /cc-role-* *@
+
+    @* ── Drawer de creación de lote ──────────────────────────────────────── *@
+    <CrearLoteDrawer Visible="_mostrarDrawer"
+                     OnCerrar="() => _mostrarDrawer = false"
+                     OnLoteCreado="OnNuevoLote" />
+
+    @* ── Drawer de checkpoint ────────────────────────────────────────────── *@
+    <CheckpointDrawer Visible="_mostrarCheckpoint"
+                      Lote="_loteSeleccionado"
+                      OnCerrar="() => _mostrarCheckpoint = false"
+                      OnCheckpointCreado="OnCheckpointCreado" />
+
+    @* ── Drawer de transferencia ─────────────────────────────────────────── *@
+    <TransferirLoteDrawer Visible="_mostrarTransferencia"
+                          Lote="_loteSeleccionado"
+                          OnCerrar="() => _mostrarTransferencia = false"
+                          OnTransferenciaCreada="OnTransferenciaCreada" />
+}
+
+@code {
+    private List<LoteQueso>     _lotes = new();
+    private List<Transferencia> _pendientes = new();
+    private Dictionary<int, Transferencia> _activasPorLote = new();
+    private bool   _cargando        = false;
+    private bool   _cargandoLotes   = false;
+    private bool   _cargandoPend    = false;
+    private string _error           = string.Empty;
+    private string _modo            = string.Empty;
+    private string _devWallet       = string.Empty;
+    private int    _idx             = 0;
+    private bool   _mostrarDrawer        = false;
+    private bool   _mostrarCheckpoint    = false;
+    private bool   _mostrarTransferencia = false;
+    private LoteQueso? _loteSeleccionado = null;
+
+    // ── Helpers de rol ───────────────────────────────────────────────────────
+    bool EsFabricante   => (Auth.Rol ?? "").Contains("Fabricante");
+    bool EsHub          => (Auth.Rol ?? "").Contains("Hub");
+    bool EsComercio     => (Auth.Rol ?? "").Contains("Comercio");
+    bool EsAdmin        => (Auth.Rol ?? "").Contains("Admin");
+    bool PuedeCrearLote => EsFabricante;
+    bool PuedeTransferir => EsFabricante || EsHub;   // Comercio no transfiere
+    bool VeTransferencias => EsHub || EsComercio;    // Hub y Comercio aceptan entrantes
+
+    /// Caché loteId → URL de imagen Unsplash (null = sin resultado)
+    private Dictionary<int, string?> _unsplashUrls = new();
+
+    /// Estado del editor de CID inline: loteId activo (-1 = ninguno), valor editado, flag guardando
+    private int    _editIpfsLoteId   = -1;
+    private string _editIpfsValor    = string.Empty;
+    private bool   _editIpfsGuardando = false;
+    private bool   _editIpfsSubiendo  = false;   // true solo durante el upload a Pinata
+    private string _editIpfsError    = string.Empty;
+
+    protected override void OnInitialized() => Auth.OnChange += OnAuthChanged;
+    public void Dispose()                   => Auth.OnChange -= OnAuthChanged;
+
+    private async void OnAuthChanged()
+    {
+        _idx = 0;
+        _pendientes.Clear();
+        await InvokeAsync(StateHasChanged);
+        if (Auth.IsAuthenticated)
+        {
+            await CargarLotes();
+            await Task.WhenAll(CargarPendientes(), CargarTransferenciasActivas());
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsAuthenticated)
+        {
+            await CargarLotes();
+            await Task.WhenAll(CargarPendientes(), CargarTransferenciasActivas());
+        }
+    }
+
+    private async Task CargarLotes()
+    {
+        _cargandoLotes = true; StateHasChanged();
+
+        // Filtrado por rol: cada actor ve solo los lotes que le corresponden
+        _lotes = (Auth.Rol ?? "") switch
+        {
+            var r when r.Contains("Fabricante") =>
+                await Api.GetLotesPorFabricanteAsync(Auth.Address ?? ""),
+            var r when r.Contains("Hub") || r.Contains("Comercio") =>
+                await Api.GetLotesBajoCustodiaAsync(Auth.Address ?? ""),
+            _ => await Api.GetLotesAsync()   // Admin y otros ven todo
+        };
+
+        _cargandoLotes = false; StateHasChanged();
+
+        // Cargar thumbnails de Unsplash para los lotes sin imagen IPFS propia,
+        // en paralelo para no bloquear la UI
+        var tareas = _lotes
+            .Where(l => !EsHashReal(l.IpfsMetadataHash))
+            .Select(async l =>
+            {
+                var url = await Unsplash.GetThumbnailAsync(l.TipoQueso);
+                _unsplashUrls[l.Id] = url;
+            });
+
+        await Task.WhenAll(tareas);
+        StateHasChanged();
+    }
+
+    private async Task CargarPendientes()
+    {
+        if (!VeTransferencias) return;
+        _cargandoPend = true; StateHasChanged();
+        _pendientes = await Api.GetTransferenciasPendientesAsync();
+        _cargandoPend = false; StateHasChanged();
+    }
+
+    private async Task CargarTransferenciasActivas()
+    {
+        _activasPorLote = await Api.GetTransferenciasActivasAsync();
+        StateHasChanged();
+    }
+
+    private async Task AceptarTransferencia(int id)
+    {
+        var (ok, err) = await Api.ResponderTransferenciaAsync(id, aceptar: true);
+        if (ok)
+        {
+            _pendientes.RemoveAll(t => t.Id == id);
+            await CargarLotes();   // El lote ahora aparece en mi lista
+            await CargarTransferenciasActivas();
+        }
+        StateHasChanged();
+    }
+
+    private async Task RechazarTransferencia(int id)
+    {
+        var (ok, _) = await Api.ResponderTransferenciaAsync(id, aceptar: false);
+        if (ok)
+        {
+            _pendientes.RemoveAll(t => t.Id == id);
+            await CargarTransferenciasActivas();
+        }
+        StateHasChanged();
+    }
+
+    // ── Auth ──────────────────────────────────────────────────────────────────
+
+    private async Task LoginMetaMask()
+    {
+        _error = string.Empty; _modo = "metamask"; _cargando = true;
+        var (ok, err) = await Auth.ConnectAndLoginAsync();
+        _cargando = false;
+        if (!ok) _error = err;
+    }
+
+    private async Task LoginDev()
+    {
+        _error = string.Empty; _modo = "dev"; _cargando = true;
+        var (ok, err) = await Auth.DevLoginAsync(_devWallet);
+        _cargando = false;
+        if (!ok) _error = err;
+    }
+
+    // ── Nuevo lote creado ────────────────────────────────────────────────────
+
+    private async Task OnNuevoLote(int nuevoId)
+    {
+        _mostrarDrawer = false;
+        await CargarLotes();          // refresca el carrusel
+        // Posicionar en el último card (el recién creado)
+        _idx = Math.Max(0, _lotes.Count - 1);
+        await JS.InvokeVoidAsync("CheeseChain.scrollCarouselTo", "cc-lotes-carousel", _idx);
+    }
+
+    // ── Checkpoint ───────────────────────────────────────────────────────────
+
+    private void AbrirCheckpoint(LoteQueso lote)
+    {
+        _loteSeleccionado    = lote;
+        _mostrarCheckpoint   = true;
+    }
+
+    private async Task OnCheckpointCreado(int loteId)
+    {
+        // Actualizar el contador de checkpoints localmente sin recargar toda la lista
+        var lote = _lotes.FirstOrDefault(l => l.Id == loteId);
+        if (lote is not null)
+            lote.Checkpoints.Add(new CheeseChain.Shared.Models.Checkpoint());
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // ── Transferencia ─────────────────────────────────────────────────────────
+
+    private void AbrirTransferencia(LoteQueso lote)
+    {
+        _loteSeleccionado      = lote;
+        _mostrarTransferencia  = true;
+    }
+
+    private async Task OnTransferenciaCreada(int loteId)
+    {
+        // Recargar lista para reflejar el nuevo estado del lote
+        await CargarLotes();
+        await Task.WhenAll(CargarPendientes(), CargarTransferenciasActivas());
+    }
+
+    // ── Carrusel ─────────────────────────────────────────────────────────────
+
+    private async Task PrevCard()
+    {
+        if (_idx > 0) _idx--;
+        await JS.InvokeVoidAsync("CheeseChain.scrollCarouselTo", "cc-lotes-carousel", _idx);
+    }
+
+    private async Task NextCard()
+    {
+        if (_idx < _lotes.Count - 1) _idx++;
+        await JS.InvokeVoidAsync("CheeseChain.scrollCarouselTo", "cc-lotes-carousel", _idx);
+    }
+
+    private async Task GoToCard(int index)
+    {
+        _idx = index;
+        await JS.InvokeVoidAsync("CheeseChain.scrollCarouselTo", "cc-lotes-carousel", _idx);
+    }
+
+    // ── Helpers visuales ─────────────────────────────────────────────────────
+
+    // ── Thumbnail helpers ─────────────────────────────────────────────────────
+
+    // ── Edición de CID inline ────────────────────────────────────────────────
+
+    private void AbrirEditIpfs(LoteQueso lote)
+    {
+        _editIpfsLoteId   = lote.Id;
+        _editIpfsValor    = lote.IpfsMetadataHash ?? string.Empty;
+        _editIpfsError    = string.Empty;
+        _editIpfsSubiendo = false;
+    }
+
+    private void CancelarEditIpfs()
+    {
+        _editIpfsLoteId   = -1;
+        _editIpfsValor    = string.Empty;
+        _editIpfsError    = string.Empty;
+        _editIpfsSubiendo = false;
+    }
+
+    /// <summary>
+    /// Sube el archivo seleccionado a Pinata, obtiene el CID y llama a GuardarIpfs.
+    /// </summary>
+    private async Task SubirImagenPinata(InputFileChangeEventArgs e, LoteQueso lote)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        const long maxBytes = 10 * 1024 * 1024; // 10 MB
+        if (file.Size > maxBytes)
+        {
+            _editIpfsError = "El archivo supera el límite de 10 MB.";
+            return;
+        }
+
+        _editIpfsGuardando = true;
+        _editIpfsSubiendo  = true;
+        _editIpfsError     = string.Empty;
+        StateHasChanged();
+
+        try
+        {
+            await using var stream = file.OpenReadStream(maxBytes);
+            using var ms           = new System.IO.MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var (cid, err) = await Api.SubirImagenPinataAsync(
+                bytes, file.Name, file.ContentType);
+
+            if (cid is null)
+            {
+                _editIpfsError     = err;
+                _editIpfsGuardando = false;
+                _editIpfsSubiendo  = false;
+                return;
+            }
+
+            // CID obtenido → rellenar el campo y guardar automáticamente
+            _editIpfsValor    = cid;
+            _editIpfsSubiendo = false;
+            await GuardarIpfs(lote);
+        }
+        catch (Exception ex)
+        {
+            _editIpfsError     = $"Error: {ex.Message}";
+            _editIpfsGuardando = false;
+            _editIpfsSubiendo  = false;
+        }
+    }
+
+    private async Task GuardarIpfs(LoteQueso lote)
+    {
+        _editIpfsGuardando = true;
+        _editIpfsError     = string.Empty;
+
+        var (ok, err) = await Api.ActualizarIpfsAsync(lote.Id, _editIpfsValor.Trim());
+
+        if (!ok)
+        {
+            _editIpfsError     = err;
+            _editIpfsGuardando = false;
+            return;
+        }
+
+        // Actualizar localmente sin recargar toda la lista
+        lote.IpfsMetadataHash = _editIpfsValor.Trim();
+
+        if (EsHashReal(lote.IpfsMetadataHash))
+        {
+            // Hash real → IPFS tiene prioridad, limpiar Unsplash
+            _unsplashUrls.Remove(lote.Id);
+        }
+        else
+        {
+            // CID borrado o vacío → buscar imagen de referencia en Unsplash
+            _unsplashUrls.Remove(lote.Id);   // forzar nueva búsqueda
+            var url = await Unsplash.GetThumbnailAsync(lote.TipoQueso);
+            _unsplashUrls[lote.Id] = url;    // null si no encuentra → placeholder
+        }
+
+        _editIpfsGuardando = false;
+        _editIpfsLoteId    = -1;
+        _editIpfsValor     = string.Empty;
+    }
+
+    /// CIDv0 empieza por "Qm"; CIDv1 empieza por "baf" (bafy, bafk, bafybe, etc.)
+    static bool EsHashReal(string h) =>
+        !string.IsNullOrWhiteSpace(h) && h.Length > 20 &&
+        (h.StartsWith("Qm",  StringComparison.Ordinal) ||
+         h.StartsWith("baf", StringComparison.Ordinal));
+
+    /// Muestra los primeros 6 y últimos 4 caracteres de una dirección Ethereum.
+    static string Truncar(string addr) =>
+        addr.Length > 12
+            ? $"{addr[..6]}…{addr[^4..]}"
+            : addr;
+
+    static string Iniciales(string nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) return "Q";
+        var w = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return w.Length >= 2
+            ? $"{w[0][0]}{w[1][0]}".ToUpper()
+            : nombre[..Math.Min(2, nombre.Length)].ToUpper();
+    }
+
+    string RolCss() => (Auth.Rol ?? "").ToLowerInvariant()
+        .Replace("í","i").Replace("é","e").Replace("ú","u")
+        .Replace(" ","");
+
+    static string IconRol() => "bi bi-boxes";   // ícono neutro válido para todos
+
+    static string EstadoLabel(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "Fabricado",
+        LoteStatus.EnTransito => "En tránsito",
+        LoteStatus.EnHub      => "En hub",
+        LoteStatus.SalidaHub  => "Salida hub",
+        LoteStatus.EnComercio => "En comercio",
+        LoteStatus.Retirado   => "Retirado",
+        _                     => s.ToString()
+    };
+
+    static string EstadoPill(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "cc-pill-green",
+        LoteStatus.EnComercio => "cc-pill-amber",
+        LoteStatus.Retirado   => "cc-pill-red",
+        _                     => "cc-pill-neutral"
+    };
+
+    static string DotPill(LoteStatus s) => s switch
+    {
+        LoteStatus.Fabricado  => "cc-dot-green",
+        LoteStatus.EnComercio => "cc-dot-amber",
+        LoteStatus.Retirado   => "cc-dot-red",
+        _                     => "cc-dot"
+    };
+}

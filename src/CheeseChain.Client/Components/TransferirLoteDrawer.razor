@@ -1,0 +1,251 @@
+@using CheeseChain.Shared.DTOs
+@using CheeseChain.Shared.Models
+@using CheeseChain.Shared.Enums
+@inject DashboardApiService Api
+
+@if (Visible)
+{
+    <div class="cc-drawer-overlay" @onclick="Cerrar"></div>
+
+    <div class="cc-drawer @(Visible ? "cc-drawer-open" : "")">
+
+        <div class="cc-drawer-header">
+            <div>
+                <div class="cc-drawer-title">
+                    <i class="bi bi-arrow-left-right" style="color:var(--cc-amber-600)"></i>
+                    Transferir Lote
+                </div>
+                @if (Lote is not null)
+                {
+                    <div class="cc-drawer-sub">
+                        Lote #@Lote.Id — @Lote.TipoQueso
+                    </div>
+                }
+            </div>
+            <button class="cc-drawer-close" @onclick="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <div class="cc-drawer-body">
+
+            @if (_exito)
+            {
+                @* ── ESTADO ÉXITO ──────────────────────────────────────────── *@
+                <div class="cc-success-screen">
+                    <div class="cc-success-icon"><i class="bi bi-check-lg"></i></div>
+                    <h2 class="cc-success-title">¡Transferencia iniciada!</h2>
+                    <p class="cc-success-sub">
+                        El receptor debe aceptar el lote para completar el traspaso.
+                    </p>
+                    @if (!string.IsNullOrEmpty(_txHash))
+                    {
+                        <div class="cc-tx-pill">
+                            <i class="bi bi-link-45deg"></i>
+                            Tx: @ShortHash(_txHash)
+                        </div>
+                    }
+                    <div class="cc-drawer-actions" style="margin-top:1.5rem">
+                        <button class="cc-btn-cancel" @onclick="Cerrar">Cerrar</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @* ── FLUJO VISUAL ──────────────────────────────────────────── *@
+                <div class="cc-transfer-flow">
+                    <div class="cc-transfer-from">
+                        <div class="cc-transfer-role-icon"><i class="bi bi-person-fill"></i></div>
+                        <div class="cc-transfer-role-label">Tú (remitente)</div>
+                    </div>
+                    <div class="cc-transfer-arrow">
+                        <i class="bi bi-arrow-right-circle-fill"></i>
+                    </div>
+                    <div class="cc-transfer-to">
+                        <div class="cc-transfer-role-icon cc-transfer-role-dest">
+                            <i class="bi bi-person-check-fill"></i>
+                        </div>
+                        <div class="cc-transfer-role-label">Receptor</div>
+                    </div>
+                </div>
+
+                <div class="cc-transfer-info">
+                    <i class="bi bi-info-circle"></i>
+                    El contrato valida el flujo:
+                    <strong>Fabricante → Hub Logístico → Comercio</strong>.
+                    Solo actores aprobados pueden recibir lotes.
+                </div>
+
+                @* ── SELECTOR DE RECEPTOR ──────────────────────────────────── *@
+                <div class="cc-field" style="margin-top:1rem">
+                    <label class="cc-label">Receptor <span class="cc-required">*</span></label>
+                    @if (_cargandoActores)
+                    {
+                        <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--cc-gray-500)">
+                            <span class="cc-spinner" style="width:14px;height:14px;border-width:2px"></span>
+                            Cargando actores aprobados…
+                        </div>
+                    }
+                    else if (_actores.Count == 0)
+                    {
+                        <div style="font-size:13px;color:var(--cc-gray-500)">
+                            No hay actores aprobados disponibles.
+                        </div>
+                    }
+                    else
+                    {
+                        <select class="cc-input cc-form-select" @bind="_toAddress">
+                            <option value="">— seleccioná el receptor —</option>
+                            @foreach (var actor in _actores)
+                            {
+                                <option value="@actor.Address">
+                                    @RolIcon(actor.Role) @actor.Nombre · @ShortAddr(actor.Address)
+                                </option>
+                            }
+                        </select>
+                    }
+                </div>
+
+                @* ── WALLET MANUAL (fallback) ──────────────────────────────── *@
+                <div class="cc-field">
+                    <label class="cc-label">
+                        O ingresá la wallet directamente
+                        <span style="font-size:11px;font-weight:400;color:var(--cc-gray-400)">(opcional)</span>
+                    </label>
+                    <input class="cc-input" type="text"
+                           placeholder="0x…"
+                           @bind="_toAddressManual"
+                           @oninput="e => _toAddressManual = e.Value?.ToString() ?? string.Empty" />
+                    <div style="font-size:11px;color:var(--cc-gray-400);margin-top:4px">
+                        Si completás este campo, tiene prioridad sobre la selección de arriba.
+                    </div>
+                </div>
+
+                @* ── ERROR ─────────────────────────────────────────────────── *@
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="cc-drawer-error" style="margin-top:.5rem">
+                        <i class="bi bi-exclamation-triangle-fill"></i> @_error
+                    </div>
+                }
+
+                @* ── PROCESANDO ────────────────────────────────────────────── *@
+                @if (_transfiriendo)
+                {
+                    <div class="cc-stripe-processing" style="margin-top:.75rem">
+                        <span class="cc-spinner" style="width:16px;height:16px;border-width:2px"></span>
+                        Registrando transferencia en blockchain…
+                    </div>
+                }
+
+                <div class="cc-drawer-actions">
+                    <button type="button" class="cc-btn-cancel"
+                            disabled="@_transfiriendo"
+                            @onclick="Cerrar">
+                        Cancelar
+                    </button>
+                    <button type="button" class="cc-btn-primary"
+                            disabled="@(_transfiriendo || string.IsNullOrEmpty(DireccionEfectiva()))"
+                            @onclick="Transferir">
+                        @if (_transfiriendo)
+                        {
+                            <span class="cc-spinner" style="width:14px;height:14px;border-width:2px;margin-right:6px"></span>
+                        }
+                        <i class="bi bi-arrow-left-right"></i> Transferir
+                    </button>
+                </div>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool        Visible { get; set; }
+    [Parameter] public LoteQueso?  Lote    { get; set; }
+    [Parameter] public EventCallback      OnCerrar              { get; set; }
+    [Parameter] public EventCallback<int> OnTransferenciaCreada { get; set; }
+
+    private List<Actor> _actores         = new();
+    private bool        _cargandoActores = false;
+    private string      _toAddress       = string.Empty;
+    private string      _toAddressManual = string.Empty;
+    private bool        _transfiriendo   = false;
+    private bool        _exito           = false;
+    private string      _error           = string.Empty;
+    private string      _txHash          = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && _actores.Count == 0)
+        {
+            _cargandoActores = true;
+            _actores = await Api.GetActoresAprobadosAsync();
+            _cargandoActores = false;
+            Reset();
+        }
+    }
+
+    private string DireccionEfectiva() =>
+        !string.IsNullOrWhiteSpace(_toAddressManual) ? _toAddressManual.Trim() : _toAddress;
+
+    private async Task Transferir()
+    {
+        var dest = DireccionEfectiva();
+        if (string.IsNullOrEmpty(dest)) return;
+
+        _transfiriendo = true;
+        _error         = string.Empty;
+        StateHasChanged();
+
+        var dto = new CrearTransferenciaDto
+        {
+            LoteId    = Lote!.Id,
+            ToAddress = dest
+        };
+
+        var (data, err) = await Api.TransferirLoteAsync(dto);
+        _transfiriendo = false;
+
+        if (data is null)
+        {
+            _error = err;
+            StateHasChanged();
+            return;
+        }
+
+        _txHash = data.TxHash ?? string.Empty;
+        _exito  = true;
+
+        await OnTransferenciaCreada.InvokeAsync(Lote.Id);
+    }
+
+    private async Task Cerrar()
+    {
+        Reset();
+        _actores = new();   // forzar recarga la próxima vez
+        await OnCerrar.InvokeAsync();
+    }
+
+    private void Reset()
+    {
+        _transfiriendo   = false;
+        _exito           = false;
+        _error           = string.Empty;
+        _toAddress       = string.Empty;
+        _toAddressManual = string.Empty;
+        _txHash          = string.Empty;
+    }
+
+    static string ShortAddr(string? addr) =>
+        addr is { Length: > 10 } ? $"{addr[..6]}…{addr[^4..]}" : addr ?? "";
+
+    static string ShortHash(string h) =>
+        h.Length > 18 ? $"{h[..10]}…{h[^8..]}" : h;
+
+    static string RolIcon(ActorRole rol) => rol switch
+    {
+        ActorRole.Fabricante         => "🧀",
+        ActorRole.HubLogistico       => "🚚",
+        ActorRole.ComercioDetallista => "🏪",
+        _                            => "👤"
+    };
+}

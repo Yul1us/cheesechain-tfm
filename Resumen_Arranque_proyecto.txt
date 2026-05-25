@@ -1,0 +1,129 @@
+✅ PREPARACIÓN PREVIA (hacer ANTES de abrir Loom)
+Terminal 1 — Blockchain local Anvil
+anvil
+Dejá esta terminal visible en segundo plano. Anvil tiene que mostrar las cuentas y el bloque 0.
+
+Terminal 2 — Desplegar contrato + Seed
+cd C:\Users\JULIO\Documents\ProyectosBlockchain\CheeseChain\sc
+# Desplegar
+forge script script/Deploy.s.sol --rpc-url http://localhost:8545 --broadcast
+
+
+== Logs ==
+  === CheeseChain desplegado ===
+  Contrato:  0x5FbDB2315678afecb367f032d93F642f64180aa3
+  Admin:     0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  ---
+  Cuenta #0 Admin:       0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  Cuenta #1 Fabricante:  0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+  Cuenta #2 Hub:         0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+  Cuenta #3 Retail:      0x90F79bf6EB2c4f870365E785982E1f101E93b906
+  Consumer:             sin wallet (acceso QR publico)
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 31337
+
+Estimated gas price: 2.000000001 gwei
+
+Estimated total gas used for script: 3457122
+
+Estimated amount required: 0.006914244003457122 ETH
+
+==========================
+
+##### anvil-hardhat
+✅  [Success] Hash: 0xc6c8707034961dc7135a880f9d2a3cf5980a7304f4ae5c2b22861396fe408a15
+Contract Address: 0x5FbDB2315678afecb367f032d93F642f64180aa3
+Block: 1
+Paid: 0.002659325002659325 ETH (2659325 gas * 1.000000001 gwei)
+
+✅ Sequence #1 on anvil-hardhat | Total Paid: 0.002659325002659325 ETH (2659325 gas * avg 1.000000001 gwei)
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+
+
+# Sembrar actores y estado inicial
+forge script script/Seed.s.sol --rpc-url http://localhost:8545 --broadcast
+
+
+
+== Logs ==
+  === CheeseChain SEED ===
+  Contrato: 0x5FbDB2315678afecb367f032d93F642f64180aa3
+  Admin:    0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  Fabricante registrado: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+  Hub Logistico registrado: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+  Comercio registrado: 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+  Fabricante aprobado
+  Hub aprobado
+  Comercio aprobado
+  Lote 1 creado - Manchego Curado. ID: 1
+  Lote 2 creado - Cabrales Azul. ID: 2
+  Transferencia Lote 1: Fabricante -> Hub creada
+  Transferencia Lote 1 aceptada por Hub
+
+  === SEED COMPLETADO ===
+  Actores:        3 (1 Fabricante, 1 Hub, 1 Comercio)
+  Lotes:          2 (Manchego Curado, Cabrales Azul)
+  Checkpoints:    4 (3 en Lote 1, 1 en Lote 2)
+  Transferencias: 1 (Lote 1: Fabricante -> Hub, Aceptada)
+
+  Ejecuta ahora: POST /api/v1/seed/sync en Scalar
+
+## Setting up 1 EVM.
+
+==========================
+
+
+Terminal 3 — Backend .NET
+cd C:\Users\JULIO\Documents\ProyectosBlockchain\CheeseChain\src
+dotnet run --project CheeseChain.Server
+Esperá a ver Now listening on: https://localhost:5165 antes de continuar.
+
+
+
+
+
+
+Sincronizar actores con la DB
+Una vez corriendo el backend, abrí en el navegador:
+
+http://localhost:5165/scalar/v1
+Ejecutá el endpoint POST /api/v1/seed/sync (o GET /api/v1/seed/sync) para poblar PostgreSQL con los actores del contrato.
+
+
+Terminal 4 — Blockchain Terminal con los tests Smart Contracts + Tests Foundry.
+
+PS C:\Users\JULIO> cd C:\Users\JULIO\Documents\ProyectosBlockchain\CheeseChain\sc
+PS C:\Users\JULIO\Documents\ProyectosBlockchain\CheeseChain\sc> forge test -v
+[⠊] Compiling...
+No files changed, compilation skipped
+
+Ran 17 tests for test/CheeseChain.t.sol:CheeseChainTest
+[PASS] testActorNoAprobadoNoPuedeCrearLote() (gas: 180206)
+[PASS] testAlertaCadenaFrioTemperaturaAlta() (gas: 742578)
+[PASS] testAlertaCadenaFrioTemperaturaBaja() (gas: 747001)
+[PASS] testAlertaHumedadFueraDeRango() (gas: 747475)
+[PASS] testCheckpointDentroDeLimites() (gas: 719713)
+[PASS] testCrearLoteManchego() (gas: 423718)
+[PASS] testFabricanteNoPuedeIrDirectoAComercio() (gas: 418985)
+[PASS] testFlujoCadenaQueseraCompleto() (gas: 1855019)
+[PASS] testQrUrlGenerado() (gas: 421233)
+[PASS] testRechazarTransferencia() (gas: 654319)
+[PASS] testRegistrarComercioDetallista() (gas: 26648)
+[PASS] testRegistrarFabricante() (gas: 30711)
+[PASS] testRegistrarHubLogistico() (gas: 26406)
+[PASS] testSoloAdminPuedeAprobar() (gas: 14890)
+[PASS] testSoloFabricanteCrearLote() (gas: 19053)
+[PASS] testTransferenciaFabricanteAHub() (gas: 731852)
+[PASS] testTransferenciaHubAComercio() (gas: 992399)
+Suite result: ok. 17 passed; 0 failed; 0 skipped; finished in 6.31ms (18.16ms CPU time)
+
+Ran 1 test suite in 18.15ms (6.31ms CPU time): 17 tests passed, 0 failed, 0 skipped (17 total tests)

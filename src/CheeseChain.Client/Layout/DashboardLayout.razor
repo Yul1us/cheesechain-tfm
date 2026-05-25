@@ -1,0 +1,97 @@
+@inherits LayoutComponentBase
+@inject WalletAuthService Auth
+@inject DashboardApiService Api
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="cc-dash-layout">
+
+    <header class="cc-dash-header">
+        <div class="cc-dash-header-inner">
+            <div class="cc-dash-brand">
+                <i class="bi bi-circle-fill" style="color:var(--cc-amber-600);font-size:15px"></i>
+                CheeseChain
+            </div>
+
+            @if (Auth.IsAuthenticated)
+            {
+                <div class="cc-dash-actor">
+                    <nav class="cc-dash-nav">
+                        <a class="cc-dash-nav-link @(Nav.Uri.Contains("/dashboard")&&!Nav.Uri.Contains("/admin")?"cc-nav-active":"")"
+                           href="/dashboard">
+                            <i class="bi bi-grid-1x2"></i> Dashboard
+                            @if (_pendientesCount > 0)
+                            {
+                                <span class="cc-nav-badge">@(_pendientesCount > 9 ? "9+" : _pendientesCount.ToString())</span>
+                            }
+                        </a>
+                        <a class="cc-dash-nav-link @(Nav.Uri.Contains("/admin")?"cc-nav-active":"")"
+                           href="/admin">
+                            <i class="bi bi-people"></i> Actores
+                        </a>
+                    </nav>
+                    <span class="cc-dash-addr">@ShortAddr(Auth.Address)</span>
+                    <span class="cc-dash-rol cc-rol-@RolCss(Auth.Rol)">@Auth.Rol</span>
+                    <button class="cc-dash-logout" @onclick="Auth.Logout" title="Cerrar sesión">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </div>
+            }
+        </div>
+    </header>
+
+    <main class="cc-dash-main">
+        <div class="cc-container">
+            @Body
+        </div>
+    </main>
+
+</div>
+
+@code {
+    private int _pendientesCount = 0;
+
+    protected override void OnInitialized()
+    {
+        Auth.OnChange += OnAuthChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsAuthenticated)
+            await CargarPendientes();
+    }
+
+    public void Dispose() => Auth.OnChange -= OnAuthChanged;
+
+    private async void OnAuthChanged()
+    {
+        if (Auth.IsAuthenticated)
+            await CargarPendientes();
+        else
+            _pendientesCount = 0;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarPendientes()
+    {
+        // Solo Hub y Comercio reciben transferencias entrantes
+        var rol = Auth.Rol ?? "";
+        if (!rol.Contains("Hub") && !rol.Contains("Comercio"))
+        {
+            _pendientesCount = 0;
+            return;
+        }
+        var lista = await Api.GetTransferenciasPendientesAsync();
+        _pendientesCount = lista.Count;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    static string ShortAddr(string? addr) =>
+        addr is { Length: > 10 } ? $"{addr[..6]}…{addr[^4..]}" : addr ?? "";
+
+    static string RolCss(string? rol) => (rol ?? "").ToLowerInvariant()
+        .Replace(" ", "").Replace("í", "i").Replace("é", "e");
+}

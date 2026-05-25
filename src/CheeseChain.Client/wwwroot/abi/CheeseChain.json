@@ -1,0 +1,1224 @@
+[
+  {
+    "type": "constructor",
+    "inputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "aceptarTransferencia",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "actors",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "role",
+        "type": "uint8",
+        "internalType": "enum CheeseChain.ActorRole"
+      },
+      {
+        "name": "status",
+        "type": "uint8",
+        "internalType": "enum CheeseChain.ActorStatus"
+      },
+      {
+        "name": "nombre",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "ubicacion",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "latitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "longitud",
+        "type": "int256",
+        "internalType": "int256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "addressToActorId",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "admin",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "aprobarActor",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "checkpoints",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "actor",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "tipoCheckpoint",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "latitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "longitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "ubicacionNombre",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "temperatura",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "humedad",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "alertaCadenaFrio",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "notas",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "crearLote",
+    "inputs": [
+      {
+        "name": "tipoQueso",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "denominacionOrigen",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "fechaElaboracion",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fechaInicioMaduracion",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fechaCaducidad",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "cantidadGramos",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "numUnidades",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "tempMinReq",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "tempMaxReq",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "humedadMinReq",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "humedadMaxReq",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "ipfsMetadataHash",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "crearTransferencia",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "esAdmin",
+    "inputs": [
+      {
+        "name": "addr",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getActor",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct CheeseChain.Actor",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "actorAddress",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "role",
+            "type": "uint8",
+            "internalType": "enum CheeseChain.ActorRole"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum CheeseChain.ActorStatus"
+          },
+          {
+            "name": "nombre",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "ubicacion",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "latitud",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "longitud",
+            "type": "int256",
+            "internalType": "int256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getCheckpoint",
+    "inputs": [
+      {
+        "name": "checkpointId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct CheeseChain.Checkpoint",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "loteId",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "actor",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "tipoCheckpoint",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "timestamp",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "latitud",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "longitud",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "ubicacionNombre",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "temperatura",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "humedad",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "alertaCadenaFrio",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "notas",
+            "type": "string",
+            "internalType": "string"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getCheckpointsDeLote",
+    "inputs": [
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getLote",
+    "inputs": [
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct CheeseChain.LoteQueso",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fabricante",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "tipoQueso",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "denominacionOrigen",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "fechaElaboracion",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fechaInicioMaduracion",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fechaCaducidad",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "cantidadGramos",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "numUnidades",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "temperaturaMinReq",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "temperaturaMaxReq",
+            "type": "int256",
+            "internalType": "int256"
+          },
+          {
+            "name": "humedadMinReq",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "humedadMaxReq",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "ipfsMetadataHash",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "qrUrl",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum CheeseChain.LoteStatus"
+          },
+          {
+            "name": "checkpointIds",
+            "type": "uint256[]",
+            "internalType": "uint256[]"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getLotesPorActor",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getTransferencia",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct CheeseChain.Transferencia",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "from",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "to",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "loteId",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fechaSolicitud",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum CheeseChain.TransferStatus"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getTransferenciasPorActor",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "lotes",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fabricante",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "tipoQueso",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "denominacionOrigen",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "fechaElaboracion",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fechaInicioMaduracion",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fechaCaducidad",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "cantidadGramos",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "numUnidades",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "temperaturaMinReq",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "temperaturaMaxReq",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "humedadMinReq",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "humedadMaxReq",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "ipfsMetadataHash",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "qrUrl",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "status",
+        "type": "uint8",
+        "internalType": "enum CheeseChain.LoteStatus"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "lotesPorActor",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "nextActorId",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "nextCheckpointId",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "nextLoteId",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "nextTransferenciaId",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "rechazarActor",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "rechazarTransferencia",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "registrarActor",
+    "inputs": [
+      {
+        "name": "nombre",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "role",
+        "type": "uint8",
+        "internalType": "enum CheeseChain.ActorRole"
+      },
+      {
+        "name": "ubicacion",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "latitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "longitud",
+        "type": "int256",
+        "internalType": "int256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "registrarCheckpoint",
+    "inputs": [
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "tipoCheckpoint",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "latitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "longitud",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "ubicacionNombre",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "temperatura",
+        "type": "int256",
+        "internalType": "int256"
+      },
+      {
+        "name": "humedad",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "notas",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "transferencias",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "from",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "to",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fechaSolicitud",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "status",
+        "type": "uint8",
+        "internalType": "enum CheeseChain.TransferStatus"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "transferenciasPorActor",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "ActorAprobado",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "role",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "enum CheeseChain.ActorRole"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ActorRechazado",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ActorRegistrado",
+    "inputs": [
+      {
+        "name": "actorAddress",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "role",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "enum CheeseChain.ActorRole"
+      },
+      {
+        "name": "nombre",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "AlertaCadenaFrio",
+    "inputs": [
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "checkpointId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "temperatura",
+        "type": "int256",
+        "indexed": false,
+        "internalType": "int256"
+      },
+      {
+        "name": "humedad",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "CheckpointRegistrado",
+    "inputs": [
+      {
+        "name": "checkpointId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "tipo",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "alertaCadenaFrio",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "LoteCreado",
+    "inputs": [
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fabricante",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "tipoQueso",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "ipfsHash",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TransferenciaAceptada",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TransferenciaCreada",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "from",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "to",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "loteId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TransferenciaRechazada",
+    "inputs": [
+      {
+        "name": "transId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  }
+]

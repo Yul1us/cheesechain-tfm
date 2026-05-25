@@ -1,0 +1,304 @@
+@using CheeseChain.Shared.DTOs
+@using CheeseChain.Shared.Models
+@inject DashboardApiService Api
+
+@* ── Overlay + drawer lateral ───────────────────────────────────────────────── *@
+@if (Visible)
+{
+    <div class="cc-drawer-overlay" @onclick="Cerrar"></div>
+
+    <div class="cc-drawer @(Visible ? "cc-drawer-open" : "")">
+
+        <div class="cc-drawer-header">
+            <div>
+                <div class="cc-drawer-title">
+                    <i class="bi bi-geo-alt-fill" style="color:var(--cc-amber-600)"></i>
+                    Registrar Checkpoint
+                </div>
+                @if (Lote is not null)
+                {
+                    <div class="cc-drawer-sub">
+                        Lote #@Lote.Id — @Lote.TipoQueso
+                        &nbsp;·&nbsp; Rango temp: @Lote.TemperaturaMinRequerida°C / @Lote.TemperaturaMaxRequerida°C
+                    </div>
+                }
+            </div>
+            <button class="cc-drawer-close" @onclick="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <div class="cc-drawer-body">
+            <EditForm Model="_dto" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+
+                @* Error de API — visible arriba antes de cualquier campo *@
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="cc-drawer-error" style="margin-bottom:.75rem">
+                        <i class="bi bi-exclamation-triangle-fill"></i> @_error
+                    </div>
+                }
+
+                @* Tipo de checkpoint *@
+                <div class="cc-field">
+                    <label class="cc-label">Tipo de evento <span class="cc-required">*</span></label>
+                    <select class="cc-input cc-form-select" @bind="_dto.TipoCheckpoint">
+                        <option value="">— seleccioná el evento —</option>
+                        <option value="Fabricacion">🏭 Fabricación</option>
+                        <option value="SalidaFabrica">📦 Salida de fábrica</option>
+                        <option value="LlegadaHub">🚚 Llegada al hub logístico</option>
+                        <option value="SalidaHub">🔄 Salida del hub logístico</option>
+                        <option value="LlegadaComercio">🏪 Llegada al comercio</option>
+                        <option value="EnVenta">🏷️ En venta</option>
+                    </select>
+                    <ValidationMessage For="() => _dto.TipoCheckpoint" class="cc-validation" />
+                </div>
+
+                @* Temperatura y Humedad *@
+                <div class="cc-field-row">
+                    <div class="cc-field">
+                        <label class="cc-label">
+                            Temperatura (°C) <span class="cc-required">*</span>
+                            @if (_alertaFrio)
+                            {
+                                <span class="cc-alerta-badge">⚠️ fuera de rango</span>
+                            }
+                        </label>
+                        <input class="cc-input @(_alertaFrio ? "cc-input-warn" : "")"
+                               type="text" inputmode="decimal"
+                               placeholder="ej: 4.5 o 4,5"
+                               value="@(_tempStr)"
+                               @oninput="EvaluarAlerta" />
+                    </div>
+                    <div class="cc-field">
+                        <label class="cc-label">Humedad (%) <span class="cc-required">*</span></label>
+                        <input class="cc-input" type="text" inputmode="decimal"
+                               placeholder="ej: 85 o 85,5"
+                               value="@(_dto.Humedad == 0 ? "" : _dto.Humedad.ToString())"
+                               @oninput="SetHumedad" />
+                        <ValidationMessage For="() => _dto.Humedad" class="cc-validation" />
+                    </div>
+                </div>
+
+                @* Ubicación *@
+                <div class="cc-field">
+                    <label class="cc-label">Nombre de la ubicación</label>
+                    <input class="cc-input" type="text"
+                           placeholder="ej: Almacén Madrid Norte"
+                           @bind="_dto.UbicacionNombre" />
+                </div>
+
+                <div class="cc-field-row">
+                    <div class="cc-field">
+                        <label class="cc-label">Latitud GPS</label>
+                        <input class="cc-input" type="text" inputmode="decimal"
+                               placeholder="ej: 40.416775"
+                               value="@(_dto.Latitud == 0 ? "" : _dto.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                               @oninput="SetLatitud" />
+                    </div>
+                    <div class="cc-field">
+                        <label class="cc-label">Longitud GPS</label>
+                        <input class="cc-input" type="text" inputmode="decimal"
+                               placeholder="ej: -3.703790"
+                               value="@(_dto.Longitud == 0 ? "" : _dto.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                               @oninput="SetLongitud" />
+                    </div>
+                </div>
+
+                @* Fecha del evento *@
+                <div class="cc-field">
+                    <label class="cc-label">
+                        Fecha y hora del evento
+                        <span style="font-size:11px;font-weight:400;color:var(--cc-gray-400)">(dejar vacío = ahora)</span>
+                    </label>
+                    <input class="cc-input" type="datetime-local"
+                           value="@FechaEventoStr"
+                           @oninput="SetFechaEvento" />
+                    <div style="font-size:11px;color:var(--cc-gray-400);margin-top:3px">
+                        Usá este campo si el evento ocurrió en una fecha/hora distinta a la actual.
+                    </div>
+                </div>
+
+                @* Notas *@
+                <div class="cc-field">
+                    <label class="cc-label">Notas adicionales</label>
+                    <textarea class="cc-input cc-textarea" rows="3"
+                              placeholder="Observaciones, condiciones especiales…"
+                              @bind="_dto.Notas"></textarea>
+                </div>
+
+                @* Alerta visual cadena de frío *@
+                @if (_alertaFrio && Lote is not null)
+                {
+                    <div class="cc-alerta-frio">
+                        <i class="bi bi-thermometer-high"></i>
+                        <div>
+                            <strong>Alerta de cadena de frío</strong>
+                            <div>La temperatura @_dto.Temperatura°C está fuera del rango permitido
+                                (@Lote.TemperaturaMinRequerida°C — @Lote.TemperaturaMaxRequerida°C).
+                                El checkpoint quedará registrado con la alerta activa.</div>
+                        </div>
+                    </div>
+                }
+
+                @* Éxito *@
+                @if (_exito)
+                {
+                    <div class="cc-drawer-ok">
+                        <i class="bi bi-check-circle-fill"></i>
+                        Checkpoint registrado. TxHash: <code>@_txHash[..Math.Min(18,_txHash.Length)]…</code>
+                        @if (_alertaFrioPosGuardado)
+                        {
+                            <div style="margin-top:4px;color:var(--cc-amber-600);font-size:12px">
+                                ⚠️ Se activó la alerta de cadena de frío.
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="cc-drawer-actions">
+                    <button type="button" class="cc-btn-cancel" @onclick="Cerrar"
+                            disabled="@_guardando">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="cc-btn-primary" disabled="@(_guardando || _exito)">
+                        @if (_guardando)
+                        { <span class="cc-spinner" style="width:14px;height:14px;border-width:2px;margin-right:6px"></span> }
+                        <i class="bi bi-geo-alt-fill"></i> Registrar checkpoint
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool        Visible { get; set; }
+    [Parameter] public LoteQueso?  Lote    { get; set; }
+    [Parameter] public EventCallback OnCerrar          { get; set; }
+    [Parameter] public EventCallback<int> OnCheckpointCreado { get; set; }
+
+    private CrearCheckpointDto _dto     = new();
+    private bool   _guardando             = false;
+    private bool   _exito                 = false;
+    private string _error                 = string.Empty;
+    private string _txHash                = string.Empty;
+    private bool   _alertaFrio            = false;
+    private bool   _alertaFrioPosGuardado = false;
+    private string _tempStr               = string.Empty;   // string del input de temperatura
+
+    // Fecha evento — se almacena como string "yyyy-MM-ddTHH:mm" para el input datetime-local
+    private string FechaEventoStr =>
+        _dto.FechaEvento.HasValue
+            ? _dto.FechaEvento.Value.ToString("yyyy-MM-ddTHH:mm")
+            : string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && Lote is not null)
+        {
+            // Pre-rellenar loteId y reiniciar el form
+            _dto     = new CrearCheckpointDto { LoteId = Lote.Id, FechaEvento = null };
+            _exito   = false;
+            _error   = string.Empty;
+            _txHash  = string.Empty;
+            _tempStr = string.Empty;
+            _alertaFrio = false;
+            _alertaFrioPosGuardado = false;
+        }
+    }
+
+    private void EvaluarAlerta(ChangeEventArgs e)
+    {
+        _tempStr = e.Value?.ToString() ?? string.Empty;
+        // Normalizar: reemplazar coma por punto para soportar locale español
+        var raw = _tempStr.Replace(',', '.');
+        if (double.TryParse(raw,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var temp))
+        {
+            _dto.Temperatura = temp;
+            if (Lote is not null)
+                _alertaFrio = temp < Lote.TemperaturaMinRequerida || temp > Lote.TemperaturaMaxRequerida;
+        }
+    }
+
+    private void SetHumedad(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(',', '.');
+        if (double.TryParse(raw,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var v))
+            _dto.Humedad = (int)Math.Round(v);
+    }
+
+    // Parseo tolerante coma/punto para lat y lon
+    private void SetLatitud(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(',', '.');
+        if (double.TryParse(raw,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var v))
+            _dto.Latitud = v;
+    }
+
+    private void SetFechaEvento(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            _dto.FechaEvento = null;
+            return;
+        }
+        if (DateTime.TryParse(raw, out var dt))
+            _dto.FechaEvento = dt;
+    }
+
+    private void SetLongitud(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(',', '.');
+        if (double.TryParse(raw,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var v))
+            _dto.Longitud = v;
+    }
+
+    private async Task Guardar()
+    {
+        _guardando = true;
+        _error     = string.Empty;
+
+        var (data, err) = await Api.CrearCheckpointAsync(_dto);
+
+        _guardando = false;
+
+        if (data is null)
+        {
+            _error = err;
+            StateHasChanged();
+            return;
+        }
+
+        _exito               = true;
+        _txHash              = data.TxHash ?? string.Empty;
+        _alertaFrioPosGuardado = data.AlertaCadenaFrio;
+
+        await OnCheckpointCreado.InvokeAsync(Lote!.Id);
+
+        // Cerrar el drawer automáticamente tras 2 segundos
+        await Task.Delay(2000);
+        await Cerrar();
+    }
+
+    private async Task Cerrar()
+    {
+        _exito  = false;
+        _error  = string.Empty;
+        _dto    = new();
+        _alertaFrio = false;
+        await OnCerrar.InvokeAsync();
+    }
+}

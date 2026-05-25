@@ -1,0 +1,256 @@
+@inject DashboardApiService Api
+@inject WalletAuthService Auth
+
+@if (Visible)
+{
+    <div class="cc-drawer-overlay" @onclick="CerrarOverlay"></div>
+
+    <div class="cc-role-@RolCss() cc-drawer cc-drawer-open" @onclick:stopPropagation>
+
+        <div class="cc-drawer-header">
+            <div class="cc-drawer-title">
+                <i class="bi bi-plus-circle-fill"></i> Nuevo lote de queso
+            </div>
+            <button class="cc-drawer-close" @onclick="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <div class="cc-drawer-body">
+
+            @if (_loteCreado is not null)
+            {
+                @* ── ESTADO DE ÉXITO ──────────────────────────────────────── *@
+                <div class="cc-success-screen">
+                    <div class="cc-success-icon">
+                        <i class="bi bi-check-lg"></i>
+                    </div>
+                    <h2 class="cc-success-title">¡Lote creado!</h2>
+                    <p class="cc-success-sub">
+                        Lote #@_loteCreado.Id · On-chain ID: @_loteCreado.LoteIdOnChain
+                    </p>
+
+                    <div class="cc-tx-pill">
+                        <i class="bi bi-link-45deg"></i>
+                        Tx: @ShortHash(_loteCreado.TxHash)
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_loteCreado.QrBase64))
+                    {
+                        <img class="cc-qr-preview"
+                             src="data:image/png;base64,@_loteCreado.QrBase64"
+                             alt="QR Lote #@_loteCreado.Id" />
+                        <p style="font-size:11px;color:var(--cc-muted);margin:0">
+                            Escanea para ver la trazabilidad pública
+                        </p>
+                    }
+
+                    <div class="cc-drawer-actions">
+                        <a class="cc-btn-submit" style="text-decoration:none"
+                           href="/trazabilidad/@_loteCreado.Id" target="_blank">
+                            <i class="bi bi-qr-code"></i> Ver trazabilidad
+                        </a>
+                        <button class="cc-btn-cancel" @onclick="Cerrar">Cerrar</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @* ── FORMULARIO ───────────────────────────────────────────── *@
+                <EditForm Model="_dto" OnValidSubmit="Enviar">
+                    <DataAnnotationsValidator />
+
+                    @* Identificación *@
+                    <div class="cc-form-section-label">Identificación del producto</div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Tipo de queso *</label>
+                        <InputText class="cc-form-input" @bind-Value="_dto.TipoQueso"
+                                   placeholder="ej: Manchego Curado D.O.P." />
+                        <ValidationMessage For="() => _dto.TipoQueso" class="cc-form-error" />
+                    </div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Denominación de origen</label>
+                        <InputText class="cc-form-input" @bind-Value="_dto.DenominacionOrigen"
+                                   placeholder="ej: D.O.P. La Mancha" />
+                    </div>
+
+                    <div class="cc-form-divider"></div>
+
+                    @* Fechas *@
+                    <div class="cc-form-section-label">Fechas</div>
+
+                    <div class="cc-form-row">
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Elaboración *</label>
+                            <InputDate class="cc-form-input" @bind-Value="_dto.FechaElaboracion" />
+                            <ValidationMessage For="() => _dto.FechaElaboracion" class="cc-form-error" />
+                        </div>
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Inicio maduración *</label>
+                            <InputDate class="cc-form-input" @bind-Value="_dto.FechaInicioMaduracion" />
+                            <ValidationMessage For="() => _dto.FechaInicioMaduracion" class="cc-form-error" />
+                        </div>
+                    </div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">Caducidad *</label>
+                        <InputDate class="cc-form-input" @bind-Value="_dto.FechaCaducidad" />
+                        <ValidationMessage For="() => _dto.FechaCaducidad" class="cc-form-error" />
+                    </div>
+
+                    <div class="cc-form-divider"></div>
+
+                    @* Cantidad *@
+                    <div class="cc-form-section-label">Cantidad</div>
+
+                    <div class="cc-form-row">
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Gramos totales *</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.CantidadGramos"
+                                         placeholder="5000" />
+                            <ValidationMessage For="() => _dto.CantidadGramos" class="cc-form-error" />
+                        </div>
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Nº unidades *</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.NumUnidades"
+                                         placeholder="50" />
+                            <ValidationMessage For="() => _dto.NumUnidades" class="cc-form-error" />
+                        </div>
+                    </div>
+
+                    <div class="cc-form-divider"></div>
+
+                    @* Condiciones de transporte *@
+                    <div class="cc-form-section-label">Condiciones requeridas de transporte</div>
+
+                    <div class="cc-form-row">
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Temp. mínima (°C)</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.TemperaturaMinRequerida" />
+                        </div>
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Temp. máxima (°C)</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.TemperaturaMaxRequerida" />
+                        </div>
+                    </div>
+
+                    <div class="cc-form-row">
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Humedad mínima (%)</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.HumedadMinRequerida" />
+                            <ValidationMessage For="() => _dto.HumedadMinRequerida" class="cc-form-error" />
+                        </div>
+                        <div class="cc-form-group">
+                            <label class="cc-form-label">Humedad máxima (%)</label>
+                            <InputNumber class="cc-form-input" @bind-Value="_dto.HumedadMaxRequerida" />
+                            <ValidationMessage For="() => _dto.HumedadMaxRequerida" class="cc-form-error" />
+                        </div>
+                    </div>
+
+                    <div class="cc-form-divider"></div>
+
+                    @* IPFS *@
+                    <div class="cc-form-section-label">Metadatos IPFS (opcional)</div>
+
+                    <div class="cc-form-group">
+                        <label class="cc-form-label">CID de Pinata / IPFS</label>
+                        <InputText class="cc-form-input" @bind-Value="_dto.IpfsMetadataHash"
+                                   placeholder="QmXxx..." />
+                        <span class="cc-form-hint">Hash del documento subido a Pinata (foto, certificado D.O.P., etc.)</span>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_error))
+                    {
+                        <div class="cc-auth-error" style="margin-top:.5rem">
+                            <i class="bi bi-exclamation-triangle-fill"></i> @_error
+                        </div>
+                    }
+
+                    <div class="cc-drawer-actions">
+                        <button type="button" class="cc-btn-cancel" @onclick="Cerrar"
+                                disabled="@_enviando">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="cc-btn-submit" disabled="@_enviando">
+                            @if (_enviando)
+                            { <span class="cc-spinner" style="width:16px;height:16px;border-width:2px"></span> }
+                            else
+                            { <i class="bi bi-box-seam"></i> }
+                            Crear lote
+                        </button>
+                    </div>
+
+                </EditForm>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool     Visible { get; set; }
+    [Parameter] public EventCallback        OnCerrar      { get; set; }
+    [Parameter] public EventCallback<int>   OnLoteCreado  { get; set; }
+
+    private CrearLoteDto  _dto        = new();
+    private LoteCreado?   _loteCreado = null;
+    private bool          _enviando   = false;
+    private string        _error      = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        // Reiniciar formulario cada vez que el drawer se abre
+        if (Visible && _loteCreado is null && !_enviando)
+            ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        _dto = new CrearLoteDto
+        {
+            FechaElaboracion      = DateTime.Today,
+            FechaInicioMaduracion = DateTime.Today.AddDays(5),
+            FechaCaducidad        = DateTime.Today.AddDays(365),
+            TemperaturaMinRequerida = 4.0,
+            TemperaturaMaxRequerida = 8.0,
+            HumedadMinRequerida   = 80,
+            HumedadMaxRequerida   = 95,
+            NumUnidades           = 50,
+            CantidadGramos        = 5000
+        };
+        _error = string.Empty;
+    }
+
+    private async Task Enviar()
+    {
+        _enviando = true; _error = string.Empty;
+
+        var (data, err) = await Api.CrearLoteAsync(_dto);
+
+        if (data is null)
+        {
+            _error = err;
+            _enviando = false;
+            return;
+        }
+
+        _loteCreado = data;
+        _enviando   = false;
+        await OnLoteCreado.InvokeAsync(data.Id);
+    }
+
+    private async Task Cerrar()
+    {
+        _loteCreado = null;
+        _error      = string.Empty;
+        await OnCerrar.InvokeAsync();
+    }
+
+    private void CerrarOverlay() => _ = Cerrar();
+
+    string RolCss() => (Auth.Rol ?? "").ToLowerInvariant()
+        .Replace("í","i").Replace("é","e").Replace("ú","u").Replace(" ","");
+
+    static string ShortHash(string h) =>
+        h.Length > 18 ? $"{h[..10]}…{h[^8..]}" : h;
+}

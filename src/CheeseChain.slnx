@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="CheeseChain.Client/CheeseChain.Client.csproj" />
+  <Project Path="CheeseChain.Server/CheeseChain.Server.csproj" />
+  <Project Path="CheeseChain.Shared/CheeseChain.Shared.csproj" />
+</Solution>

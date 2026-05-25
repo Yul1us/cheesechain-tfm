@@ -1,0 +1,646 @@
+@page "/trazabilidad/{LoteId:int}"
+@layout TrazabilidadLayout
+@inject TrazabilidadService TrazabilidadSvc
+@inject IJSRuntime JS
+@inject NavigationManager NavManager
+
+<PageTitle>@(_datos?.TipoQueso ?? "Trazabilidad") — CheeseChain</PageTitle>
+
+@if (_cargando)
+{
+    <div class="cc-page-loading">
+        <div class="cc-spinner"></div>
+        <p style="font-size:14px;color:var(--cc-muted)">Verificando en blockchain…</p>
+    </div>
+}
+else if (_datos is null)
+{
+    <div class="cc-page-error">
+        <i class="bi bi-exclamation-circle"></i>
+        <h2>Lote no encontrado</h2>
+        <p>No existe información para el lote #@LoteId.<br/>Comprueba que el código QR sea válido.</p>
+    </div>
+}
+else
+{
+    @* ── HERO ────────────────────────────────────────────────────────────── *@
+    <div class="cc-hero">
+        <div class="cc-verified-badge">
+            <i class="bi bi-shield-check-fill"></i> Verificado en blockchain
+        </div>
+        <div class="cc-hero-lote">Lote #@_datos.LoteId &nbsp;·&nbsp; CheeseChain</div>
+        <div class="cc-hero-title">
+            <i class="bi bi-circle-fill" style="color:var(--cc-amber-600);font-size:18px;vertical-align:-2px;margin-right:4px"></i>
+            @_datos.TipoQueso
+        </div>
+        <div class="cc-hero-subtitle">
+            @_datos.FabricanteNombre
+            @if (!string.IsNullOrEmpty(_datos.FabricanteUbicacion))
+            { <span> &nbsp;·&nbsp; @_datos.FabricanteUbicacion</span> }
+        </div>
+
+        @* Alerta cadena de frío en hero *@
+        @if (_datos.TienAlertaCadenaFrio)
+        {
+            <div class="cc-alert-banner" style="margin-bottom:.85rem">
+                <i class="bi bi-thermometer-high"></i>
+                <span>Se detectaron <strong>alertas de cadena de frío</strong> en esta ruta. Ver detalles abajo.</span>
+            </div>
+        }
+
+        <div class="cc-hero-pills">
+            <span class="cc-pill @EstadoPillClass(_datos.EstadoActual)">
+                <span class="cc-dot @EstadoDotClass(_datos.EstadoActual)"></span>
+                @EstadoLabel(_datos.EstadoActual)
+            </span>
+            <span class="cc-pill cc-pill-neutral">
+                <i class="bi bi-calendar3" style="font-size:12px"></i>
+                Cad. @_datos.FechaCaducidad.ToString("dd MMM yyyy")
+            </span>
+            <span class="cc-pill cc-pill-neutral">
+                <i class="bi bi-box-seam" style="font-size:12px"></i>
+                @_datos.NumUnidades unidades
+            </span>
+        </div>
+    </div>
+
+    @* ── BARRA DE PROGRESO CADENA LOGÍSTICA ─────────────────────────────── *@
+    <div class="cc-section" style="padding-bottom:.5rem">
+        <div class="cc-section-label">Cadena de suministro</div>
+        <div class="cc-chain-progress">
+            @{
+                var etapas = new[]
+                {
+                    ("Fabricación",  "🧀", new[]{"Fabricacion","SalidaFabrica"}),
+                    ("Hub Logístico","🚚", new[]{"LlegadaHub","SalidaHub"}),
+                    ("Comercio",     "🏪", new[]{"LlegadaComercio","EnVenta"}),
+                    ("Consumidor",   "📱", Array.Empty<string>())
+                };
+                var tiposDone = _datos.Checkpoints.Select(c => c.TipoCheckpoint).ToHashSet();
+                var etapaActualIdx = 3; // por defecto: llegó al consumidor
+                for (int ei = 0; ei < etapas.Length - 1; ei++)
+                {
+                    if (!etapas[ei].Item3.Any(t => tiposDone.Contains(t)))
+                    { etapaActualIdx = ei; break; }
+                    if (ei == etapas.Length - 2) etapaActualIdx = etapas.Length - 1;
+                }
+            }
+            @for (int i = 0; i < etapas.Length; i++)
+            {
+                var (label, emoji, tipos) = etapas[i];
+                var esDone   = i < etapaActualIdx;
+                var esActive = i == etapaActualIdx;
+                var iconCls  = esDone ? "done" : esActive ? "active" : "pending";
+                <div class="cc-cp-step">
+                    <div class="cc-cp-icon @iconCls">@emoji</div>
+                    <div class="cc-cp-label @iconCls">@label</div>
+                </div>
+                @if (i < etapas.Length - 1)
+                {
+                    <div class="cc-cp-connector @(esDone ? "done" : "")"></div>
+                }
+            }
+        </div>
+    </div>
+
+    @* ── D.O.P. ──────────────────────────────────────────────────────────── *@
+    @if (!string.IsNullOrEmpty(_datos.DenominacionOrigen))
+    {
+        <div class="cc-section">
+            <div class="cc-section-label">Denominación de origen</div>
+            <div class="cc-dop-card">
+                <div class="cc-dop-seal"><i class="bi bi-award-fill"></i></div>
+                <div>
+                    <div class="cc-dop-title">@_datos.DenominacionOrigen</div>
+                    <div class="cc-dop-sub">Consejo Regulador · Calidad certificada</div>
+                    @if (!string.IsNullOrEmpty(_datos.IpfsMetadataHash))
+                    {
+                        <span class="cc-chip cc-chip-ok" style="font-size:10px">
+                            <i class="bi bi-check-circle-fill"></i> Certificado en IPFS
+                        </span>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ── INFO DEL LOTE ────────────────────────────────────────────────────── *@
+    <div class="cc-section">
+        <div class="cc-section-label">Información del lote</div>
+        <div class="cc-info-grid">
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-calendar-event" style="font-size:12px"></i> Elaboración</div>
+                <div class="cc-info-val">@_datos.FechaElaboracion.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-calendar-x" style="font-size:12px"></i> Caducidad</div>
+                <div class="cc-info-val">@_datos.FechaCaducidad.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-thermometer" style="font-size:12px"></i> Temperatura</div>
+                <div class="cc-info-val">@_datos.TemperaturaMinRequerida.ToString("F1") °C – @_datos.TemperaturaMaxRequerida.ToString("F1") °C</div>
+            </div>
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-droplet" style="font-size:12px"></i> Humedad</div>
+                <div class="cc-info-val">@_datos.HumedadMinRequerida % – @_datos.HumedadMaxRequerida %</div>
+            </div>
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-calendar2-check" style="font-size:12px"></i> Inicio maduración</div>
+                <div class="cc-info-val">@_datos.FechaInicioMaduracion.ToString("dd MMM yyyy")</div>
+            </div>
+            <div class="cc-info-card">
+                <div class="cc-info-key"><i class="bi bi-boxes" style="font-size:12px"></i> Unidades</div>
+                <div class="cc-info-val">@_datos.NumUnidades</div>
+            </div>
+        </div>
+    </div>
+
+    @* ── GALERÍA IPFS ─────────────────────────────────────────────────────── *@
+    <div class="cc-section">
+        <div class="cc-section-label">
+            Imágenes · IPFS
+            @if (!string.IsNullOrEmpty(_datos.IpfsMetadataHash))
+            {
+                <span class="cc-chip cc-chip-info" style="font-size:10px;margin-left:6px">
+                    @(_datos.IpfsMetadataHash[..Math.Min(12, _datos.IpfsMetadataHash.Length)])…
+                </span>
+            }
+        </div>
+        <div class="cc-gallery">
+            <div class="cc-gallery-thumb cc-thumb-amber">
+                <i class="bi bi-circle-fill" style="font-size:26px;color:var(--cc-amber-600)"></i>
+                <span>Producto</span>
+            </div>
+            <div class="cc-gallery-thumb cc-thumb-green">
+                <i class="bi bi-building-fill-gear" style="font-size:24px"></i>
+                <span>Fábrica</span>
+            </div>
+            <div class="cc-gallery-thumb cc-thumb-blue">
+                <i class="bi bi-patch-check-fill" style="font-size:24px"></i>
+                <span>Certificado</span>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_datos.IpfsMetadataHash))
+        {
+            <p style="font-size:11px;color:var(--cc-muted);margin-top:8px;text-align:center">
+                <i class="bi bi-link-45deg"></i>
+                CID: <span class="cc-mono" style="font-size:11px">@_datos.IpfsMetadataHash</span>
+            </p>
+        }
+    </div>
+
+    @* ── CHART TEMPERATURA / HUMEDAD ──────────────────────────────────────── *@
+    @if (_datos.Checkpoints.Count > 0)
+    {
+        <div class="cc-section">
+            <div class="cc-section-label">Temperatura y humedad · trazado completo</div>
+            <div class="cc-chart-wrap">
+                <canvas id="cc-temp-chart"></canvas>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:8px;font-size:11px;color:var(--cc-muted)">
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#639922;margin-right:3px"></span>Temp. OK</span>
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#E24B4A;margin-right:3px"></span>Temp. fuera de rango</span>
+                <span><span style="display:inline-block;width:10px;height:4px;background:rgba(181,212,244,.7);margin-right:3px;vertical-align:2px"></span>Humedad</span>
+            </div>
+        </div>
+
+        @* ── MAPA LEAFLET ─────────────────────────────────────────────────── *@
+        <div class="cc-section">
+            <div class="cc-section-label">Ruta del lote</div>
+            <div id="cc-leaflet-map"></div>
+        </div>
+
+        @* ── TIMELINE ─────────────────────────────────────────────────────── *@
+        <div class="cc-section">
+            <div class="cc-section-label">
+                Cadena de custodia &nbsp;
+                <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px">
+                    · @_datos.Checkpoints.Count registros inmutables
+                </span>
+            </div>
+            <div class="cc-timeline">
+                @{ int _cpIdx = 0; }
+                @foreach (var cp in _datos.Checkpoints)
+                {
+                    _cpIdx++;
+                    var esAlerta  = cp.AlertaCadenaFrio;
+                    var dotClass  = DotClass(cp.TipoCheckpoint, esAlerta);
+                    var avClass   = AvatarClass(cp.TipoActor, esAlerta);
+                    var initiales = Iniciales(cp.ActorNombre);
+
+                    <div class="cc-tl-item">
+                        <div class="cc-tl-dot @dotClass">
+                            <i class="@IconCheckpoint(cp.TipoCheckpoint)"></i>
+                        </div>
+                        <div class="cc-tl-card @(esAlerta ? "cc-tl-card-alert" : "")">
+                            <div class="cc-tl-top">
+                                <div class="cc-tl-name">
+                                    <span class="cc-tl-step-badge">@_cpIdx</span>
+                                    @LabelCheckpoint(cp.TipoCheckpoint)
+                                </div>
+                                <div class="cc-tl-date">@cp.Timestamp.ToString("dd MMM · HH:mm")</div>
+                            </div>
+                            <div class="cc-actor-row">
+                                <div class="cc-avatar @avClass">@initiales</div>
+                                <div>
+                                    <div class="cc-actor-name">@cp.ActorNombre</div>
+                                    <div class="cc-actor-role">
+                                        @LabelActor(cp.TipoActor)
+                                        @if (!string.IsNullOrEmpty(cp.UbicacionNombre))
+                                        { <span> &nbsp;·&nbsp; @cp.UbicacionNombre</span> }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="cc-tl-meta">
+                                <span class="cc-meta-chip">
+                                    <i class="bi bi-thermometer" style="font-size:13px"></i>
+                                    @cp.Temperatura.ToString("F1") °C
+                                </span>
+                                <span class="cc-meta-chip">
+                                    <i class="bi bi-droplet" style="font-size:13px"></i>
+                                    @cp.Humedad %
+                                </span>
+                                @if (cp.Latitud != 0 || cp.Longitud != 0)
+                                {
+                                    <span class="cc-meta-chip">
+                                        <i class="bi bi-geo-alt" style="font-size:13px"></i>
+                                        @cp.Latitud.ToString("F4"), @cp.Longitud.ToString("F4")
+                                    </span>
+                                }
+                            </div>
+                            @if (esAlerta)
+                            {
+                                <span class="cc-chip cc-chip-alert">
+                                    <i class="bi bi-exclamation-triangle-fill"></i>
+                                    Alerta cadena de frío
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="cc-chip cc-chip-ok">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Cadena de frío OK
+                                </span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+    }
+
+    @* ── COMPRA ───────────────────────────────────────────────────────────── *@
+    <div class="cc-section">
+        <div class="cc-section-label">Adquirir este queso</div>
+        <div class="cc-buy-card">
+            @* Vendedor *@
+            <div class="cc-buy-top">
+                <div class="cc-shop-avatar"><i class="bi bi-shop-window"></i></div>
+                <div>
+                    @if (_comercio is not null && !string.IsNullOrEmpty(_comercio.ActorNombre))
+                    {
+                        <div style="font-size:14px;font-weight:600">@_comercio.ActorNombre</div>
+                        @if (!string.IsNullOrEmpty(_comercio.UbicacionNombre))
+                        {
+                            <div style="font-size:12px;color:var(--cc-muted)">@_comercio.UbicacionNombre</div>
+                        }
+                    }
+                    else
+                    {
+                        <div style="font-size:14px;font-weight:600">@_datos.FabricanteNombre</div>
+                        <div style="font-size:12px;color:var(--cc-muted)">Venta directa del fabricante</div>
+                    }
+                </div>
+            </div>
+
+            @* Stock + precio unitario — calculados como propiedades del @code *@
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:.75rem 0 .5rem">
+                <div>
+                    <div style="font-size:11px;color:var(--cc-muted)">Unidades disponibles</div>
+                    <div style="font-size:15px;font-weight:600;color:@(Disponibles > 0 ? "inherit" : "#dc2626")">
+                        @Disponibles de @_datos.NumUnidades
+                        @if (Disponibles <= 0) { <span style="font-size:11px"> · Agotado</span> }
+                    </div>
+                </div>
+                <div style="text-align:right">
+                    <div style="font-size:11px;color:var(--cc-muted)">Precio por unidad</div>
+                    <div style="font-size:18px;font-weight:700;color:var(--cc-amber-700)">@PrecioUnidad.ToString("F2") €</div>
+                </div>
+            </div>
+
+            @* Selector de cantidad + botón de compra *@
+            @if (Disponibles > 0 && !_pagoOk)
+            {
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:.75rem">
+                    <label style="font-size:12px;color:var(--cc-muted);white-space:nowrap">Cantidad:</label>
+                    <div style="display:flex;align-items:center;border:1px solid #d1d5db;border-radius:6px;overflow:hidden">
+                        <button style="padding:4px 12px;background:#f9fafb;border:none;cursor:pointer;font-size:16px;line-height:1"
+                                @onclick="() => CambiarCantidad(-1)" disabled="@(_cantidad <= 1)">−</button>
+                        <span style="padding:4px 16px;font-size:14px;font-weight:600;border-left:1px solid #d1d5db;border-right:1px solid #d1d5db">@_cantidad</span>
+                        <button style="padding:4px 12px;background:#f9fafb;border:none;cursor:pointer;font-size:16px;line-height:1"
+                                @onclick="() => CambiarCantidad(+1)" disabled="@(_cantidad >= Disponibles)">+</button>
+                    </div>
+                    <span style="font-size:13px;color:var(--cc-muted)">→</span>
+                    <span style="font-size:15px;font-weight:700;color:var(--cc-amber-700)">@TotalCompra.ToString("F2") €</span>
+                </div>
+
+                <button class="cc-btn-buy"
+                        disabled="@_comprando"
+                        @onclick="ComprarConStripe">
+                    @if (_comprando)
+                    {
+                        <span class="cc-spinner" style="width:14px;height:14px;border-width:2px;margin-right:6px;border-color:#fff;border-top-color:transparent"></span>
+                        <span>Redirigiendo a Stripe…</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-credit-card-fill"></i>
+                        <span>Comprar @_cantidad ud@(_cantidad > 1 ? "s" : "") — @TotalCompra.ToString("F2") €</span>
+                    }
+                </button>
+            }
+            else if (!_pagoOk)
+            {
+                <div style="text-align:center;padding:.75rem;font-size:13px;color:#dc2626;font-weight:600">
+                    <i class="bi bi-x-circle-fill"></i> Lote agotado
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(_errorCompra))
+            {
+                <div style="font-size:12px;color:#dc2626;margin-top:6px;text-align:center">
+                    <i class="bi bi-exclamation-triangle-fill"></i> @_errorCompra
+                </div>
+            }
+            @if (_pagoOk)
+            {
+                <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:.75rem;text-align:center;margin-top:.5rem">
+                    <div style="font-size:15px;color:#16a34a;font-weight:700;margin-bottom:2px">
+                        <i class="bi bi-check-circle-fill"></i> ¡Pago completado!
+                    </div>
+                    <div style="font-size:12px;color:#15803d">Gracias por tu compra de queso artesanal verificado en blockchain.</div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @* ── BLOCKCHAIN ───────────────────────────────────────────────────────── *@
+    <div class="cc-section">
+        <div class="cc-section-label">Registro inmutable en blockchain</div>
+        <div class="cc-chain-row">
+            <i class="bi bi-link-45deg" style="font-size:18px;color:var(--cc-muted);flex-shrink:0;margin-top:2px"></i>
+            <div>
+                <div style="font-size:11px;color:var(--cc-muted);margin-bottom:3px">
+                    Contrato CheeseChain · Chain ID 31337 (Anvil)
+                </div>
+                <div class="cc-mono">0x5FbDB2315678afecb367f032d93F642f64180aa3</div>
+            </div>
+        </div>
+    </div>
+
+    @* ── FOOTER ───────────────────────────────────────────────────────────── *@
+    <div class="cc-footer">
+        <p>Datos registrados de forma inmutable en la blockchain · No modificables</p>
+        <div class="cc-footer-brand">
+            <i class="bi bi-circle-fill" style="color:var(--cc-amber-600);font-size:12px"></i>
+            CheeseChain · TFM Máster en Blockchain con IA
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int LoteId { get; set; }
+
+    private TrazabilidadPublicaDto? _datos;
+    private CheckpointPublicoDto?   _comercio;
+    private bool   _cargando    = true;
+    private bool   _jsListo     = false;
+    private bool   _comprando   = false;
+    private bool   _pagoOk      = false;
+    private int    _cantidad     = 1;
+    private string _errorCompra  = string.Empty;
+
+    // Propiedades calculadas (evitan bloques @{} dentro del markup Razor)
+    private double PrecioUnidad => _datos is null ? 0 :
+        Math.Round((_datos.CantidadGramos > 0
+            ? _datos.CantidadGramos / 1000.0 / Math.Max(_datos.NumUnidades, 1)
+            : 0.5) * 3.0, 2);
+
+    private int Disponibles => _datos is null ? 0 :
+        _datos.NumUnidades - _datos.UnidadesVendidas;
+
+    private double TotalCompra => Math.Round(PrecioUnidad * _cantidad, 2);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _datos    = await TrazabilidadSvc.ObtenerAsync(LoteId);
+        // TipoActor viene como "Comercio Detallista" desde DeterminarTipoActor()
+        _comercio = _datos?.Checkpoints.LastOrDefault(c =>
+            c.TipoActor is "Comercio Detallista" or "Comercio"
+            || c.TipoCheckpoint is "LlegadaComercio" or "EnVenta");
+        _cargando = false;
+
+        // Detectar retorno desde Stripe Checkout
+        var uri   = new Uri(NavManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        if (query["pago"] == "ok")
+        {
+            _pagoOk = true;
+            // Registrar la venta para descontar del stock
+            if (int.TryParse(query["cantidad"], out var cantidadVendida) && cantidadVendida > 0)
+                await TrazabilidadSvc.RegistrarVentaAsync(LoteId, cantidadVendida);
+            else
+                await TrazabilidadSvc.RegistrarVentaAsync(LoteId, 1);
+
+            // Recargar datos para reflejar stock actualizado
+            _datos = await TrazabilidadSvc.ObtenerAsync(LoteId);
+        }
+        if (query["pago"] == "cancelado")
+            _errorCompra = "Pago cancelado. Puedes intentarlo de nuevo.";
+    }
+
+    private void CambiarCantidad(int delta)
+    {
+        _cantidad = Math.Clamp(_cantidad + delta, 1, Math.Max(Disponibles, 1));
+    }
+
+    private async Task ComprarConStripe()
+    {
+        if (_datos is null) return;
+        _comprando   = true;
+        _errorCompra = string.Empty;
+        StateHasChanged();
+
+        // Usar PrecioUnidad (computed property) para calcular el total
+        var totalCents = (long)Math.Round(PrecioUnidad * _cantidad * 100);
+        if (totalCents < 50) totalCents = 50; // mínimo Stripe
+
+        var baseUrl = NavManager.BaseUri.TrimEnd('/');
+
+        // Llama a la API via TrazabilidadService (HttpClient apuntando al backend)
+        var (checkoutUrl, err) = await TrazabilidadSvc.ComprarCheckoutAsync(
+            LoteId,
+            $"{_datos.TipoQueso} — Lote #{LoteId}",
+            totalCents,
+            _cantidad,
+            baseUrl);
+
+        if (!string.IsNullOrEmpty(checkoutUrl))
+        {
+            await JS.InvokeVoidAsync("open", checkoutUrl, "_self");
+            return; // navegación externa, no hacemos nada más
+        }
+
+        _errorCompra = string.IsNullOrEmpty(err)
+            ? "No se pudo iniciar el pago. Inténtalo de nuevo."
+            : err;
+        _comprando = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _datos is null || _jsListo) return;
+        _jsListo = true;
+
+        // Chart de temperatura / humedad
+        if (_datos.Checkpoints.Count > 0)
+        {
+            var labels = _datos.Checkpoints
+                .Select(c => c.Timestamp.ToString("dd MMM"))
+                .ToArray();
+            var temps = _datos.Checkpoints.Select(c => c.Temperatura).ToArray();
+            var hums  = _datos.Checkpoints.Select(c => (double)c.Humedad).ToArray();
+
+            try
+            {
+                await JS.InvokeVoidAsync("CheeseChain.renderTempChart",
+                    "cc-temp-chart", labels, temps, hums,
+                    _datos.TemperaturaMinRequerida,
+                    _datos.TemperaturaMaxRequerida);
+            }
+            catch { /* Chart.js no crítico */ }
+        }
+
+        // Mapa Leaflet — asigna coordenadas de España por defecto cuando el
+        // checkpoint no tiene GPS real, para que el mapa siempre muestre la ruta.
+        static (double lat, double lon) FallbackCoords(string tipo, int index) => tipo switch
+        {
+            "Fabricacion"     => (39.862,  -2.967),   // Castilla-La Mancha (zona Manchego)
+            "SalidaFabrica"   => (39.862,  -2.967),
+            "LlegadaHub"      => (40.416,  -3.703),   // Madrid
+            "SalidaHub"       => (40.416,  -3.703),
+            "LlegadaComercio" => (41.385,   2.173),   // Barcelona
+            "EnVenta"         => (41.385,   2.173),
+            _                 => (40.0 + index * 0.3, -3.0 + index * 0.4)
+        };
+
+        var puntosMap = _datos.Checkpoints
+            .Select((c, i) =>
+            {
+                var lat = (c.Latitud  != 0) ? c.Latitud  : FallbackCoords(c.TipoCheckpoint, i).lat;
+                var lon = (c.Longitud != 0) ? c.Longitud : FallbackCoords(c.TipoCheckpoint, i).lon;
+                return new MapCheckpointDto(lat, lon, c.TipoCheckpoint,
+                    c.ActorNombre, c.Temperatura, c.Humedad,
+                    c.AlertaCadenaFrio, c.UbicacionNombre);
+            })
+            .ToArray();
+
+        if (puntosMap.Length > 0)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("CheeseChain.renderLeafletMap",
+                    "cc-leaflet-map", puntosMap);
+            }
+            catch { /* Leaflet no crítico */ }
+        }
+    }
+
+    // ── Helpers visuales ─────────────────────────────────────────────────────
+
+    static string EstadoPillClass(string estado) => estado switch
+    {
+        "EnComercio" or "EnVenta" => "cc-pill-amber",
+        "Fabricado"               => "cc-pill-green",
+        "Retirado"                => "cc-pill-red",
+        _                         => "cc-pill-neutral"
+    };
+
+    static string EstadoDotClass(string estado) => estado switch
+    {
+        "EnComercio" or "EnVenta" => "cc-dot-amber",
+        "Fabricado"               => "cc-dot-green",
+        "Retirado"                => "cc-dot-red",
+        _                         => "cc-dot"
+    };
+
+    static string EstadoLabel(string estado) => estado switch
+    {
+        "Fabricado"      => "Fabricado",
+        "EnTransito"     => "En tránsito",
+        "EnHub"          => "En hub logístico",
+        "SalidaHub"      => "Salida del hub",
+        "EnComercio"     => "En comercio",
+        "Retirado"       => "Retirado",
+        _                => estado
+    };
+
+    static string DotClass(string tipo, bool alerta) => (tipo, alerta) switch
+    {
+        ("Fabricacion", _)    => "cc-tl-green",
+        ("SalidaFabrica", _)  => "cc-tl-green",
+        (_, true)             => "cc-tl-red",
+        ("LlegadaComercio",_) => "cc-tl-blue",
+        ("EnVenta", _)        => "cc-tl-amber",
+        _                     => "cc-tl-green"
+    };
+
+    static string AvatarClass(string tipoActor, bool alerta) => (tipoActor, alerta) switch
+    {
+        ("Fabricante", _)  => "cc-av-green",
+        ("Hub", true)      => "cc-av-red",
+        ("Hub", false)     => "cc-av-amber",
+        ("Comercio", _)    => "cc-av-blue",
+        _                  => "cc-av-amber"
+    };
+
+    static string IconCheckpoint(string tipo) => tipo switch
+    {
+        "Fabricacion"     => "bi bi-building-fill-gear",
+        "SalidaFabrica"   => "bi bi-truck",
+        "LlegadaHub"      => "bi bi-building-fill",
+        "SalidaHub"       => "bi bi-truck-flatbed",
+        "LlegadaComercio" => "bi bi-cart-check-fill",
+        "EnVenta"         => "bi bi-tag-fill",
+        _                 => "bi bi-geo-alt-fill"
+    };
+
+    static string LabelCheckpoint(string tipo) => tipo switch
+    {
+        "Fabricacion"     => "Fabricación",
+        "SalidaFabrica"   => "Salida de fábrica",
+        "LlegadaHub"      => "Llegada al hub logístico",
+        "SalidaHub"       => "Salida del hub",
+        "LlegadaComercio" => "Llegada al comercio",
+        "EnVenta"         => "En venta",
+        _                 => tipo
+    };
+
+    static string LabelActor(string tipo) => tipo switch
+    {
+        "Fabricante" => "Fabricante",
+        "Hub"        => "Hub Logístico",
+        "Comercio"   => "Comercio Detallista",
+        _            => tipo
+    };
+
+    static string Iniciales(string nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) return "?";
+        var parts = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[1][0]}".ToUpper()
+            : nombre[..Math.Min(2, nombre.Length)].ToUpper();
+    }
+}
